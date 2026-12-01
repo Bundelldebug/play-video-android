@@ -200,13 +200,13 @@ final class VideoOverlay extends FrameLayout implements TextureView.SurfaceTextu
             rwOrb.setBackground(glassCapsule(100));
             rwOrb.setOnClickListener(v -> { seekDelta(-doubleTapMs()); pokeChrome(); });
             Ui.press(rwOrb, 0.88f);
-            centerOrbs.addView(rwOrb, new LinearLayout.LayoutParams(Ui.dp(50), Ui.dp(50)));
+            centerOrbs.addView(rwOrb, new LinearLayout.LayoutParams(Ui.dp(54), Ui.dp(54)));
 
-            playBtn = new Icons.IconView(m, Icons.PAUSE, 30, 0xFFFFFFFF);
+            playBtn = new Icons.IconView(m, Icons.PAUSE, 32, 0xFFFFFFFF);
             playBtn.setBackground(glassCapsule(100));
             playBtn.setOnClickListener(v -> { VideoPlayer.toggle(); pokeChrome(); });
             Ui.press(playBtn, 0.88f);
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.dp(68), Ui.dp(68));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(Ui.dp(72), Ui.dp(72));
             plp.setMargins(Ui.dp(26), 0, Ui.dp(26), 0);
             centerOrbs.addView(playBtn, plp);
 
@@ -214,7 +214,7 @@ final class VideoOverlay extends FrameLayout implements TextureView.SurfaceTextu
             fwOrb.setBackground(glassCapsule(100));
             fwOrb.setOnClickListener(v -> { seekDelta(doubleTapMs()); pokeChrome(); });
             Ui.press(fwOrb, 0.88f);
-            centerOrbs.addView(fwOrb, new LinearLayout.LayoutParams(Ui.dp(50), Ui.dp(50)));
+            centerOrbs.addView(fwOrb, new LinearLayout.LayoutParams(Ui.dp(54), Ui.dp(54)));
 
             chrome.addView(centerOrbs, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         } else {
@@ -400,14 +400,25 @@ final class VideoOverlay extends FrameLayout implements TextureView.SurfaceTextu
         }
     }
 
-    /** Dark translucent glass capsule with luminous rim and subtle top sheen. */
-    private android.graphics.drawable.GradientDrawable glassCapsule(int radiusDp) {
-        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+    /** Multi-layer dark translucent Liquid Glass capsule with luminous rim and top specular sheen. */
+    private android.graphics.drawable.Drawable glassCapsule(int radiusDp) {
+        float rad = Ui.dpf(radiusDp);
+        android.graphics.drawable.GradientDrawable base = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x8A222630, 0x7A14161D});
-        gd.setCornerRadius(Ui.dpf(radiusDp));
-        gd.setStroke(Math.max(1, Ui.dp(1)), 0x4DFFFFFF);
-        return gd;
+                new int[]{0x9C242936, 0x8513161E});
+        base.setCornerRadius(rad);
+        base.setStroke(Math.max(1, Ui.dp(1.1f)), 0x59FFFFFF);
+
+        android.graphics.drawable.GradientDrawable sheen = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                new int[]{0x28FFFFFF, 0x06FFFFFF, 0x00FFFFFF});
+        sheen.setCornerRadius(rad);
+
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[]{base, sheen});
+        int ins = Math.max(1, Ui.dp(1));
+        ld.setLayerInset(1, ins, ins, ins, ins);
+        return ld;
     }
 
     private Icons.IconView iconBtn(int icon, OnClickListener click) {

@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="window_bg">#FFFFFF</color>
+    <color name="widget_fg">#FFFFFFFF</color>
+    <color name="widget_fg2">#CCFFFFFF</color>
+    <color name="widget_fg3">#99FFFFFF</color>
+    <color name="widget_divider">#2EFFFFFF</color>
+    <color name="widget_accent">#FF4D94FF</color>
 </resources>

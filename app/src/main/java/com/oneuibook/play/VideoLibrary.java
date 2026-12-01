@@ -8,6 +8,7 @@ import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -270,6 +271,9 @@ final class VideoLibrary {
         history.add(0, k);
         while (history.size() > 80) history.remove(history.size() - 1);
         saveState();
+        if (appCtx != null) {
+            try { PlayWidget.updateAll(appCtx); } catch (Throwable ignored) {}
+        }
     }
 
     static void toggleFavorite(Video v) {
@@ -569,8 +573,6 @@ final class VideoLibrary {
             if (w <= 0 || h <= 0) return;
             float r = Ui.dpf(radiusDp);
             rect.set(0, 0, w, h);
-            bgPaint.setColor(Ui.placeholder());
-            c.drawRoundRect(rect, r, r, bgPaint);
             if (bmp != null && shader != null) {
                 float sx = w / (float) bmp.getWidth(), sy = h / (float) bmp.getHeight();
                 float s = Math.max(sx, sy);
@@ -580,7 +582,12 @@ final class VideoLibrary {
                 paint.setShader(shader);
                 c.drawRoundRect(rect, r, r, paint);
             } else {
-                Icons.draw(c, placeholderIcon, w / 2f, h / 2f, Math.min(w, h) * 0.34f, Ui.text3());
+                int c0 = Ui.dark ? 0xFF1F2B46 : 0xFF283A63;
+                int c1 = Ui.dark ? 0xFF111626 : 0xFF17223B;
+                bgPaint.setShader(new LinearGradient(0, 0, w, h, c0, c1, Shader.TileMode.CLAMP));
+                c.drawRoundRect(rect, r, r, bgPaint);
+                bgPaint.setShader(null);
+                Icons.draw(c, placeholderIcon, w / 2f, h * 0.42f, Math.min(w, h) * 0.20f, 0x45FFFFFF);
             }
         }
     }

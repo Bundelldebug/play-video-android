@@ -35,26 +35,24 @@ import java.util.Locale;
  * in-app updater, and AI subtitle generation.
  */
 public final class MainActivity extends Activity implements Dock.Listener, Header.Listener {
-    static final String VERSION = "9.5.15";
+    static final String VERSION = "9.5 A1A1";
 
     private static final int REQ_PERM = 1001;
     private static final int REQ_PICK_VIDEO = 1002;
     private static final int REQ_PICK_SUB = 1003;
     private static final int REQ_PICK_SUB2 = 1004;
-    static final int REQ_PICK_ACCOUNT = 1005;
-    static final int REQ_AUTH_CONSENT = 1006;
 
     FrameLayout root;
     Glass.Backdrop backdrop;
     private FrameLayout pageHost;
     Header header;
     Dock dock;
-    YouTubeHub.YtModePill ytPill;
     VideoOverlay playerOverlay;
     private int lastRootW, lastRootH;
+    private String pendingPlayKey;
 
-    private final NavStack[] tabs = new NavStack[4];
-    private int tab;
+    final NavStack[] tabs = new NavStack[4];
+    int tab;
     private Pages.SearchPage searchPage;
 
     // Tablet sidebar
@@ -123,9 +121,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             }
         });
 
-        ytPill = new YouTubeHub.YtModePill(this, backdrop);
-        root.addView(ytPill, match());
-
         dock = new Dock(this, backdrop, new String[]{
                 getString(R.string.tab_home),
                 getString(R.string.tab_folders),
@@ -177,7 +172,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 updateScrollChrome(currentPage());
                 boolean dirty = backdrop.isDirty();
                 if (dirty || header.animating()) header.invalidate();
-                if (ytPill != null && ytPill.getVisibility() == View.VISIBLE && (dirty || ytPill.animating())) ytPill.invalidate();
                 if (dock.getVisibility() == View.VISIBLE && (dirty || dock.animating())) dock.invalidate();
                 for (int i = 0; i < root.getChildCount(); i++) {
                     View c = root.getChildAt(i);
@@ -187,12 +181,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             }
         });
 
-        YouTubeHub.HomeYouTubePage homePage = new YouTubeHub.HomeYouTubePage(this);
-        ytPill.setListener(mode -> {
-            homePage.setMode(mode);
-            syncHeader();
-        });
-        tabs[0] = new NavStack(homePage);
+        tabs[0] = new NavStack(new Pages.HomePage(this));
         tabs[1] = new NavStack(new Pages.FoldersPage(this));
         tabs[2] = new NavStack(new Pages.LibraryPage(this));
         tabs[3] = new NavStack(new Settings.SettingsPage(this));
@@ -203,11 +192,18 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         tabs[tab].top().show();
         dock.select(tab, false);
         syncHeader();
-        syncYtPillVisibility();
         setLightStatus(!Ui.dark);
 
         if (VideoLibrary.hasPermission(this)) {
-            VideoLibrary.scan(this, this::reloadAll);
+            VideoLibrary.scan(this, () -> {
+                reloadAll();
+                PlayWidget.updateAll(this);
+                if (pendingPlayKey != null) {
+                    String k = pendingPlayKey;
+                    pendingPlayKey = null;
+                    playFromWidgetKey(k);
+                }
+            });
         } else if (state == null) {
             requestVideoPermission();
         }
@@ -222,6 +218,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         Updater.autoCheck(this);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        PlayWidget.updateAll(this);
+    }
+
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         handleIntent(intent);
@@ -229,23 +230,39 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     private void handleIntent(Intent intent) {
         if (intent == null) return;
+        if (intent.getBooleanExtra("open_search", false)) {
+            root.post(this::onSearch);
+            return;
+        }
+        if (intent.getBooleanExtra("open_file", false)) {
+            root.post(this::pickVideoFile);
+            return;
+        }
+        String playKey = intent.getStringExtra("play_video_key");
+        if (playKey != null && !playKey.isEmpty()) {
+            if (VideoLibrary.allVideos.isEmpty() && VideoLibrary.streams.isEmpty() && VideoLibrary.hasPermission(this)) {
+                pendingPlayKey = playKey;
+            } else {
+                playFromWidgetKey(playKey);
+            }
+            return;
+        }
         String action = intent.getAction();
         if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null) {
-            String u = intent.getData().toString();
-            String ytId = YouTubeHub.extractVideoId(u);
-            if (ytId != null) {
-                YouTubeHub.openVideo(this, new YouTubeHub.YtVideo(ytId, "YouTube (" + ytId + ")", "YouTube"));
-                return;
-            }
             VideoLibrary.Video v = VideoLibrary.fromUri(this, intent.getData());
             playVideo(v, null);
-        } else if (Intent.ACTION_SEND.equals(action)) {
-            String txt = intent.getStringExtra(Intent.EXTRA_TEXT);
-            String ytId = YouTubeHub.extractVideoId(txt);
-            if (ytId != null) {
-                YouTubeHub.openVideo(this, new YouTubeHub.YtVideo(ytId, "YouTube (" + ytId + ")", "YouTube"));
-            }
         }
+    }
+
+    private void playFromWidgetKey(String key) {
+        VideoLibrary.Video target = "__recent__".equals(key) ? null : VideoLibrary.findByKey(key);
+        if (target == null) {
+            List<VideoLibrary.Video> cw = VideoLibrary.continueWatching();
+            if (!cw.isEmpty()) target = cw.get(0);
+            else if (!VideoLibrary.allVideos.isEmpty()) target = VideoLibrary.allVideos.get(0);
+            else if (!VideoLibrary.streams.isEmpty()) target = VideoLibrary.streams.get(0);
+        }
+        if (target != null) playVideo(target, VideoLibrary.allVideos);
     }
 
     @Override public void onConfigurationChanged(Configuration newConfig) {
@@ -266,7 +283,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     private void relayoutForSizeChange() {
         fitHeader();
         if (dock != null) { dock.requestLayout(); dock.invalidate(); }
-        if (ytPill != null) { ytPill.requestLayout(); ytPill.invalidate(); }
         if (header != null) { header.requestLayout(); header.invalidate(); }
         for (NavStack s : tabs) if (s != null) s.applyInsets();
         if (searchPage != null) searchPage.applyInsets();
@@ -292,12 +308,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     @Override public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         playerOverlay.setPipMode(isInPictureInPictureMode);
-        if (root != null) {
-            for (int i = 0; i < root.getChildCount(); i++) {
-                View ch = root.getChildAt(i);
-                if (ch instanceof YouTubeHub.YouTubeOverlay) ((YouTubeHub.YouTubeOverlay) ch).setPipMode(isInPictureInPictureMode);
-            }
-        }
     }
 
     void enterPip() {
@@ -356,20 +366,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     int contentInsetPx() { return sidebar != null ? Math.round(Sidebar.widthFor(layoutW()) * sidebarP) : 0; }
 
     int bottomPadding() {
-        if (tab == 0 && (railUi() || tabletUi())) return Ui.navInset + Ui.dp(132);
         return Ui.navInset + Ui.dp(tabletUi() ? 92 : 148);
     }
 
     private int headerHeight() {
         return Ui.statusInset + Ui.dp(railUi() ? 172 : 88);
-    }
-
-    void syncYtPillVisibility() {
-        if (ytPill == null) return;
-        boolean searchOpen = searchPage != null && searchPage.getVisibility() == View.VISIBLE;
-        boolean show = tab == 0 && tabs[0] != null && !tabs[0].canPop() && !searchOpen;
-        ytPill.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (show) ytPill.invalidate();
     }
 
     private void fitHeader() {
@@ -440,12 +441,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             case "favorites": push(new Pages.VideoListPage(this, getString(R.string.favorites), "favorites")); break;
             case "playlists": push(new Pages.PlaylistsPage(this)); break;
             case "streams": push(new Pages.VideoListPage(this, getString(R.string.network_streams), "streams")); break;
-            case "youtube":
-                dock.select(0, true);
-                onTab(0, false);
-                if (tabs[0].canPop()) tabs[0].popToRoot();
-                syncHeader();
-                break;
             case "ai_subs": push(new Pages.AiSubtitlesPage(this)); break;
         }
     }
@@ -460,7 +455,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     void invalidateChrome() {
         if (header != null) header.invalidate();
-        if (ytPill != null) { ytPill.requestLayout(); ytPill.invalidate(); }
         if (dock != null) { dock.requestLayout(); dock.invalidate(); }
         if (sidebar != null) sidebar.invalidate();
     }
@@ -477,6 +471,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     void rescanLibrary() {
         VideoLibrary.scan(this, () -> {
             reloadAll();
+            PlayWidget.updateAll(this);
             Toast.makeText(this, VideoLibrary.allVideos.size() + "개 동영상 스캔 완료", Toast.LENGTH_SHORT).show();
         });
     }
@@ -489,7 +484,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         Page p = currentPage();
         header.configure(p.title, p.headerIcons, p.back);
         updateScrollChrome(p);
-        syncYtPillVisibility();
     }
 
     void onPageScroll(Page p, int y, int dy) {
@@ -524,6 +518,15 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         tabs[tab].top().show();
         if (sidebar != null) sidebar.setSelected(tab);
         syncHeader();
+    }
+
+    void snapCurrentTab() {
+        if (tabs[tab] != null) {
+            tabs[tab].animate().cancel();
+            tabs[tab].setAlpha(1f);
+            tabs[tab].setScaleX(1f);
+            tabs[tab].setScaleY(1f);
+        }
     }
 
     @Override public void onMini() {
@@ -569,7 +572,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             List<GlassMenu.Entry> es = new ArrayList<>();
             es.add(new GlassMenu.Entry(getString(R.string.open_file), Icons.FOLDER, false, this::pickVideoFile));
             es.add(new GlassMenu.Entry(getString(R.string.open_url), Icons.LINK, false, () -> Pages.openStreamDialog(this)));
-            es.add(new GlassMenu.Entry(getString(R.string.yt_title), Icons.YOUTUBE, false, () -> openLibrarySection("youtube")));
             es.add(new GlassMenu.Entry(getString(R.string.new_playlist), Icons.PLAYLIST, false, () -> Pages.createPlaylistDialog(this, null)));
             GlassMenu.show(this, anchor, es);
         } else if (icon == Icons.REFRESH) {
@@ -596,11 +598,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             cur.rebuild();
             syncHeader();
         } else if (icon == Icons.SETTINGS) {
-            Page cur = currentPage();
-            if (cur instanceof YouTubeHub.HomeYouTubePage || cur instanceof YouTubeHub.YouTubePage) {
-                YouTubeHub.showSourceSettingsSheet(this);
-                return;
-            }
             dock.select(3, true);
             onTab(3, false);
         } else if (icon == Icons.MORE) {
@@ -619,7 +616,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     @Override public void onBackPressed() {
         if (GlassMenu.dismissAny(root)) return;
-        if (YouTubeHub.dismissOverlay(root)) return;
         if (playerOverlay.isOpen()) { playerOverlay.close(); return; }
         if (sidebar != null) { closeSidebar(); return; }
         if (searchPage != null && searchPage.getVisibility() == View.VISIBLE) { onExitSearch(); return; }
@@ -656,14 +652,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req == REQ_PICK_ACCOUNT) {
-            YouTubeHub.handleAccountPickerResult(this, res == RESULT_OK ? data : null);
-            return;
-        }
-        if (req == REQ_AUTH_CONSENT) {
-            YouTubeHub.handleAuthConsentResult(this, res == RESULT_OK);
-            return;
-        }
         if (res != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         if (req == REQ_PICK_VIDEO) {

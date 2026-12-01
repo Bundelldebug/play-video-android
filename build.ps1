@@ -79,7 +79,7 @@ if (Test-Path $PersistKeystore) {
     Copy-Item $PersistKeystore $Keystore -Force
 } else {
     & $KeyTool -genkeypair -keystore $Keystore -alias play -keyalg RSA -keysize 2048 -validity 10000 `
-        -storepass android -keypass android -dname "CN=Play Video, OU=OneUI Book, O=OneUI Book, L=Seoul, C=KR"
+        -storepass android -keypass android -dname "CN=Play Video, OU=Mobile, O=Independent, L=Seoul, C=KR"
     if ($LASTEXITCODE -ne 0) { throw "keytool failed" }
     Copy-Item $Keystore $PersistKeystore -Force
 }

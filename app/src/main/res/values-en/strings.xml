@@ -21,4 +21,21 @@
     <string name="n_videos">%d videos</string>
     <string name="n_items">%d items</string>
     <string name="set_about">About Play</string>
+    <string name="hero_continue">Continue</string>
+    <string name="hero_featured">Featured Cinema</string>
+    <string name="hero_watch_now">Play Now</string>
+    <string name="section_my_videos">My Videos</string>
+    <string name="section_collections">Collections</string>
+    <string name="filter_all">All</string>
+    <string name="filter_hd">4K · HD</string>
+    <string name="filter_sub">Subtitled</string>
+    <string name="filter_fav">Favorites</string>
+    <string name="view_all">View All Videos</string>
+    <string name="quick_proscaler">ProScaler</string>
+    <string name="quick_bitperfect">Bit-Perfect</string>
+    <string name="widget_desc">Recent video and quick cinema controls in a Liquid Glass widget.</string>
+    <string name="widget_up_next">Up Next</string>
+    <string name="widget_empty">Choose a video to play</string>
+    <string name="widget_open_file">File</string>
+    <string name="widget_search">Search</string>
 </resources>

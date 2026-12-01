@@ -163,14 +163,7 @@ final class GlassMenu extends FrameLayout {
     }
 
     private boolean overPlayer() {
-        if (main.playerOverlay != null && main.playerOverlay.getVisibility() == VISIBLE) return true;
-        if (main.root != null) {
-            for (int i = 0; i < main.root.getChildCount(); i++) {
-                View ch = main.root.getChildAt(i);
-                if (ch instanceof YouTubeHub.YouTubeOverlay && ch.getVisibility() == VISIBLE) return true;
-            }
-        }
-        return false;
+        return main.playerOverlay != null && main.playerOverlay.getVisibility() == VISIBLE;
     }
 
     @Override protected void onMeasure(int w, int h) {

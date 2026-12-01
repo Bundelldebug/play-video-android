@@ -11,4 +11,21 @@
     <string name="recently_added">最近追加</string>
     <string name="all_videos">すべての動画</string>
     <string name="set_about">プレイについて</string>
+    <string name="hero_continue">続きから</string>
+    <string name="hero_featured">おすすめシネマ</string>
+    <string name="hero_watch_now">今すぐ再生</string>
+    <string name="section_my_videos">マイビデオ</string>
+    <string name="section_collections">コレクション</string>
+    <string name="filter_all">すべて</string>
+    <string name="filter_hd">4K · HD</string>
+    <string name="filter_sub">字幕あり</string>
+    <string name="filter_fav">お気に入り</string>
+    <string name="view_all">すべての動画を見る</string>
+    <string name="quick_proscaler">ProScaler</string>
+    <string name="quick_bitperfect">Bit-Perfect</string>
+    <string name="widget_desc">最近の動画と再生コントロールをリキッドグラスウィジェットで表示します。</string>
+    <string name="widget_up_next">次に再生</string>
+    <string name="widget_empty">再生する動画を選択してください</string>
+    <string name="widget_open_file">ファイル</string>
+    <string name="widget_search">検索</string>
 </resources>

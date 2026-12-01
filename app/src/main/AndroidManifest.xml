@@ -1,18 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.oneuibook.play"
-    android:versionCode="16"
-    android:versionName="9.5.15">
+    android:versionCode="17"
+    android:versionName="9.5 A1A1">
 
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35" />
-
-    <queries>
-        <package android:name="org.schabi.newpipe" />
-        <package android:name="app.revanced.android.gms" />
-        <package android:name="org.microg.gms" />
-        <package android:name="com.mgoogle.android.gms" />
-        <package android:name="com.google.android.gms" />
-    </queries>
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
@@ -58,27 +50,23 @@
                 <data android:scheme="https" />
                 <data android:mimeType="video/*" />
             </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="http" />
-                <data android:scheme="https" />
-                <data android:host="youtube.com" />
-                <data android:host="www.youtube.com" />
-                <data android:host="m.youtube.com" />
-                <data android:host="youtu.be" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
         </activity>
 
         <service
             android:name=".VideoPlayer$PlaybackService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <receiver
+            android:name=".PlayWidget"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/play_widget" />
+        </receiver>
     </application>
 </manifest>

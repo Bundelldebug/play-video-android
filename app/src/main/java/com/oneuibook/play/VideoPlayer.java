@@ -84,7 +84,10 @@ final class VideoPlayer {
 
     static void notifyAll0() {
         for (Runnable r : new ArrayList<>(listeners)) r.run();
-        if (app != null) PlaybackService.update(app);
+        if (app != null) {
+            PlaybackService.update(app);
+            try { PlayWidget.updateAll(app); } catch (Throwable ignored) {}
+        }
     }
 
     static void play(Context c, VideoLibrary.Video v, List<VideoLibrary.Video> list) {

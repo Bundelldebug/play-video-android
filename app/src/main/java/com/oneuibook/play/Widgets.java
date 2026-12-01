@@ -7,7 +7,9 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -64,11 +66,225 @@ final class Widgets {
         return Math.max(Ui.dp(260), Ui.screenW - (m == null ? 0 : m.sideInset() + m.contentInsetPx()));
     }
 
-    /** Featured 16:9 continue-watching poster card with gradient, progress bar, and duration badge. */
+    /** Layered Liquid Glass card surface (frosted tint + diagonal specular sheen + crisp rim). */
+    static Drawable glassSurface(float radiusDp, int accentTint) {
+        float rad = Ui.dpf(radiusDp);
+        int topCol = Ui.dark ? 0xCC1E222C : 0xF0FFFFFF;
+        int botCol = Ui.dark ? 0xB8141720 : 0xDCF2F5FA;
+        if (accentTint != 0) {
+            topCol = Ui.mix(topCol, (accentTint & 0x00FFFFFF) | (topCol & 0xFF000000), Ui.dark ? 0.14f : 0.08f);
+        }
+        GradientDrawable base = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM, new int[]{topCol, botCol});
+        base.setCornerRadius(rad);
+        base.setStroke(Math.max(1, Ui.dp(1f)), Ui.dark ? 0x33FFFFFF : 0x1F000000);
+
+        GradientDrawable sheen = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{Ui.dark ? 0x1FFFFFFF : 0x80FFFFFF, 0x00FFFFFF});
+        sheen.setCornerRadius(rad);
+
+        LayerDrawable ld = new LayerDrawable(new Drawable[]{base, sheen});
+        int ins = Math.max(1, Ui.dp(1));
+        ld.setLayerInset(1, ins, ins, ins, ins);
+        return ld;
+    }
+
+    private static View glassFrameStroke(Context c, float radiusDp, int strokeColor) {
+        View v = new View(c);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0x00000000);
+        g.setCornerRadius(Ui.dpf(radiusDp));
+        g.setStroke(Math.max(1, Ui.dp(1f)), strokeColor);
+        v.setBackground(g);
+        return v;
+    }
+
+    static TextView frostedBadge(Context c, String text, int tintColor) {
+        TextView t = Ui.text(c, text, 10.5f, Ui.bold, 0xFFFFFFFF);
+        t.setPadding(Ui.dp(8), Ui.dp(3.5f), Ui.dp(8), Ui.dp(3.5f));
+        int bg = tintColor != 0 ? Ui.alpha(tintColor, 0.84f) : 0x8C12151E;
+        GradientDrawable g = Ui.round(bg, 100);
+        g.setStroke(Math.max(1, Ui.dp(0.8f)), 0x4DFFFFFF);
+        t.setBackground(g);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = Ui.dp(5);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    /** Featured 16:10 Cinema Liquid Glass Hero Banner. */
+    static View cinemaHeroCard(MainActivity m, VideoLibrary.Video v, boolean isContinue,
+                               View.OnClickListener playClick, View.OnClickListener infoClick) {
+        int cw = contentW(m);
+        int w = Math.max(Ui.dp(240), cw - Ui.dp(32));
+        int h = Math.min(Ui.dp(340), Math.max(Ui.dp(214), Math.round(w * 0.60f)));
+        float rad = 26f;
+
+        FrameLayout card = new FrameLayout(m);
+        VideoLibrary.ThumbView tv = new VideoLibrary.ThumbView(m, rad);
+        tv.bind(v);
+        card.addView(tv, new FrameLayout.LayoutParams(w, h));
+
+        View scrim = new View(m) {
+            final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            final RectF r = new RectF();
+            @Override protected void onDraw(Canvas cv) {
+                p.setShader(new LinearGradient(0, getHeight() * 0.18f, 0, getHeight(),
+                        new int[]{0x00000000, 0x380A0C12, 0xCC090B11, 0xEB07090E},
+                        new float[]{0f, 0.42f, 0.78f, 1f}, Shader.TileMode.CLAMP));
+                r.set(0, 0, getWidth(), getHeight());
+                cv.drawRoundRect(r, Ui.dpf(rad), Ui.dpf(rad), p);
+            }
+        };
+        card.addView(scrim, new FrameLayout.LayoutParams(w, h));
+        card.addView(glassFrameStroke(m, rad, 0x3DFFFFFF), new FrameLayout.LayoutParams(w, h));
+
+        // Top badges row
+        FrameLayout topRow = new FrameLayout(m);
+        topRow.setPadding(Ui.dp(14), Ui.dp(14), Ui.dp(14), 0);
+        TextView heroPill = frostedBadge(m, m.getString(isContinue ? R.string.hero_continue : R.string.hero_featured),
+                isContinue ? Ui.ACCENT : 0);
+        ((LinearLayout.LayoutParams) heroPill.getLayoutParams()).leftMargin = 0;
+        topRow.addView(heroPill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
+
+        LinearLayout rightBadges = new LinearLayout(m);
+        rightBadges.setOrientation(LinearLayout.HORIZONTAL);
+        String res = v.resolutionBadge();
+        if (!res.isEmpty()) rightBadges.addView(frostedBadge(m, res, 0));
+        if (v.hasSubtitle) rightBadges.addView(frostedBadge(m, "CC", Ui.ACCENT));
+        topRow.addView(rightBadges, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
+        card.addView(topRow, new FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+
+        // Bottom content block
+        LinearLayout bottom = new LinearLayout(m);
+        bottom.setOrientation(LinearLayout.VERTICAL);
+        bottom.setPadding(Ui.dp(18), 0, Ui.dp(18), Ui.dp(16));
+
+        TextView title = Ui.text(m, v.title, 20.5f, Ui.bold, 0xFFFFFFFF);
+        title.setSingleLine(false);
+        title.setMaxLines(2);
+        title.setShadowLayer(Ui.dpf(6), 0, Ui.dpf(1.5f), 0x80000000);
+        bottom.addView(title);
+
+        long pos = VideoLibrary.getResume(v.key());
+        StringBuilder meta = new StringBuilder();
+        if (v.folder != null && !v.folder.isEmpty()) meta.append(v.folder);
+        if (v.durationMs > 0) {
+            if (meta.length() > 0) meta.append(" · ");
+            if (pos > 3000) meta.append(Ui.time(pos)).append(" / ").append(Ui.time(v.durationMs));
+            else meta.append(Ui.time(v.durationMs));
+        }
+        if (v.sizeBytes > 0) meta.append(" · ").append(Ui.size(v.sizeBytes));
+        TextView sub = Ui.text(m, meta.toString(), 12.5f, Ui.medium, 0xCCFFFFFF);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = Ui.dp(3);
+        bottom.addView(sub, slp);
+
+        if (isContinue && v.durationMs > 0 && pos > 3000) {
+            float prog = Ui.clamp(pos / (float) v.durationMs, 0.03f, 1f);
+            View bar = new View(m) {
+                final Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                @Override protected void onDraw(Canvas cv) {
+                    float rh = getHeight() / 2f;
+                    bp.setShader(null);
+                    bp.setColor(0x40FFFFFF);
+                    cv.drawRoundRect(0, 0, getWidth(), getHeight(), rh, rh, bp);
+                    bp.setShader(new LinearGradient(0, 0, getWidth() * prog, 0,
+                            Ui.ACCENT, 0xFFFFFFFF, Shader.TileMode.CLAMP));
+                    cv.drawRoundRect(0, 0, Math.max(getHeight(), getWidth() * prog), getHeight(), rh, rh, bp);
+                }
+            };
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(4));
+            plp.topMargin = Ui.dp(9);
+            bottom.addView(bar, plp);
+        }
+
+        // Bottom actions: luminous primary play pill + frosted info orb
+        LinearLayout actions = new LinearLayout(m);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        alp.topMargin = Ui.dp(12);
+
+        LinearLayout playPill = new LinearLayout(m);
+        playPill.setOrientation(LinearLayout.HORIZONTAL);
+        playPill.setGravity(Gravity.CENTER);
+        playPill.setPadding(Ui.dp(16), Ui.dp(9), Ui.dp(18), Ui.dp(9));
+        GradientDrawable ppBg = Ui.round(Ui.ACCENT, 100);
+        ppBg.setStroke(Math.max(1, Ui.dp(0.8f)), 0x4DFFFFFF);
+        playPill.setBackground(ppBg);
+        playPill.addView(new Icons.IconView(m, Icons.PLAY, 15, 0xFFFFFFFF), new LinearLayout.LayoutParams(Ui.dp(16), Ui.dp(16)));
+        TextView playLabel = Ui.text(m, m.getString(isContinue ? R.string.hero_continue : R.string.hero_watch_now),
+                13.5f, Ui.bold, 0xFFFFFFFF);
+        playLabel.setPadding(Ui.dp(7), 0, 0, 0);
+        playPill.addView(playLabel);
+        playPill.setOnClickListener(playClick);
+        Ui.press(playPill, 0.94f);
+        actions.addView(playPill);
+
+        View spacer = new View(m);
+        actions.addView(spacer, new LinearLayout.LayoutParams(Ui.dp(10), 1));
+
+        Icons.IconView infoOrb = new Icons.IconView(m, Icons.INFO, 18, 0xFFFFFFFF);
+        GradientDrawable infoBg = Ui.round(0x52FFFFFF, 100);
+        infoBg.setStroke(Math.max(1, Ui.dp(0.9f)), 0x59FFFFFF);
+        infoOrb.setBackground(infoBg);
+        infoOrb.setOnClickListener(infoClick);
+        Ui.press(infoOrb, 0.90f);
+        actions.addView(infoOrb, new LinearLayout.LayoutParams(Ui.dp(36), Ui.dp(36)));
+
+        bottom.addView(actions, alp);
+        card.addView(bottom, new FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(w, h);
+        clp.setMargins(Ui.dp(16), Ui.dp(4), Ui.dp(16), Ui.dp(6));
+        card.setLayoutParams(clp);
+        card.setOnClickListener(playClick);
+        Ui.press(card, 0.985f);
+        return card;
+    }
+
+    /** Horizontal Liquid Glass quick-action capsule for the home launcher strip. */
+    static View quickGlassChip(Context c, int icon, String label, int tint, boolean activeDot, View.OnClickListener click) {
+        LinearLayout pill = new LinearLayout(c);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPadding(Ui.dp(10), Ui.dp(8), Ui.dp(14), Ui.dp(8));
+        pill.setBackground(glassSurface(100, activeDot ? tint : 0));
+
+        FrameLayout orb = new FrameLayout(c);
+        orb.setBackground(Ui.round(Ui.alpha(tint, Ui.dark ? 0.28f : 0.16f), 100));
+        orb.addView(new Icons.IconView(c, icon, 15, tint), new FrameLayout.LayoutParams(Ui.dp(26), Ui.dp(26)));
+        pill.addView(orb, new LinearLayout.LayoutParams(Ui.dp(26), Ui.dp(26)));
+
+        TextView tv = Ui.text(c, label, 13f, Ui.semibold, Ui.text());
+        tv.setPadding(Ui.dp(8), 0, 0, 0);
+        pill.addView(tv);
+
+        if (activeDot) {
+            View dot = new View(c);
+            dot.setBackground(Ui.round(0xFF34C759, 100));
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(Ui.dp(6), Ui.dp(6));
+            dlp.leftMargin = Ui.dp(6);
+            pill.addView(dot, dlp);
+        }
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = Ui.dp(9);
+        pill.setLayoutParams(lp);
+        pill.setOnClickListener(click);
+        Ui.press(pill, 0.95f);
+        return pill;
+    }
+
+    /** Featured 16:9 continue-watching poster card with glass rim, frosted badges, and luminous progress rail. */
     static View continueCard(Context c, VideoLibrary.Video v, View.OnClickListener click) {
-        int w = Math.min(Ui.dp(320), (int) (Math.min(Ui.screenW, Ui.dp(680)) * 0.72f));
+        int w = Math.min(Ui.dp(300), (int) (Math.min(Ui.screenW, Ui.dp(680)) * 0.68f));
         int h = (int) (w * 9f / 16f);
-        float rad = Ui.gStyle ? 24f : 18f;
+        float rad = 22f;
 
         FrameLayout f = new FrameLayout(c);
         VideoLibrary.ThumbView tv = new VideoLibrary.ThumbView(c, rad);
@@ -79,20 +295,21 @@ final class Widgets {
             final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             final RectF r = new RectF();
             @Override protected void onDraw(Canvas cv) {
-                p.setShader(new LinearGradient(0, getHeight() * 0.4f, 0, getHeight(),
-                        new int[]{0x00000000, 0x55000000, 0xB8000000}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+                p.setShader(new LinearGradient(0, getHeight() * 0.35f, 0, getHeight(),
+                        new int[]{0x00000000, 0x52000000, 0xCC0A0D14}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
                 r.set(0, 0, getWidth(), getHeight());
                 cv.drawRoundRect(r, Ui.dpf(rad), Ui.dpf(rad), p);
             }
         };
         f.addView(shade, new FrameLayout.LayoutParams(w, h));
+        f.addView(glassFrameStroke(c, rad, 0x33FFFFFF), new FrameLayout.LayoutParams(w, h));
 
-        // Top-right badges (resolution + CC)
+        // Top-right frosted badges (resolution + CC)
         LinearLayout badges = new LinearLayout(c);
         badges.setOrientation(LinearLayout.HORIZONTAL);
         String res = v.resolutionBadge();
-        if (!res.isEmpty()) badges.addView(pillBadge(c, res, 0x99000000, 0xFFFFFFFF));
-        if (v.hasSubtitle) badges.addView(pillBadge(c, "CC", Ui.alpha(Ui.ACCENT, 0.88f), 0xFFFFFFFF));
+        if (!res.isEmpty()) badges.addView(frostedBadge(c, res, 0));
+        if (v.hasSubtitle) badges.addView(frostedBadge(c, "CC", Ui.ACCENT));
         FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
         blp.setMargins(0, Ui.dp(10), Ui.dp(10), 0);
         f.addView(badges, blp);
@@ -101,7 +318,7 @@ final class Widgets {
         LinearLayout bottom = new LinearLayout(c);
         bottom.setOrientation(LinearLayout.VERTICAL);
         bottom.setPadding(Ui.dp(14), 0, Ui.dp(14), Ui.dp(12));
-        TextView t = Ui.text(c, v.title, 15, Ui.semibold, 0xFFFFFFFF);
+        TextView t = Ui.text(c, v.title, 14.5f, Ui.semibold, 0xFFFFFFFF);
         bottom.addView(t);
 
         long pos = VideoLibrary.getResume(v.key());
@@ -117,14 +334,14 @@ final class Widgets {
                 final Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG);
                 @Override protected void onDraw(Canvas cv) {
                     float rh = getHeight() / 2f;
-                    bp.setColor(0x4DFFFFFF);
+                    bp.setColor(0x47FFFFFF);
                     cv.drawRoundRect(0, 0, getWidth(), getHeight(), rh, rh, bp);
-                    bp.setColor(Ui.ACCENT);
-                    cv.drawRoundRect(0, 0, getWidth() * prog, getHeight(), rh, rh, bp);
+                    bp.setColor(0xF0FFFFFF);
+                    cv.drawRoundRect(0, 0, Math.max(getHeight(), getWidth() * prog), getHeight(), rh, rh, bp);
                 }
             };
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(4));
-            plp.topMargin = Ui.dp(8);
+            plp.topMargin = Ui.dp(7);
             bottom.addView(bar, plp);
         }
 
@@ -133,14 +350,14 @@ final class Widgets {
         flp.rightMargin = Ui.dp(12);
         f.setLayoutParams(flp);
         f.setOnClickListener(click);
-        Ui.press(f, Ui.gStyle ? 0.98f : 0.96f);
+        Ui.press(f, 0.97f);
         return f;
     }
 
-    /** 16:9 grid video card. */
+    /** 16:9 poster grid video card with frosted corner badges. */
     static View videoGridCard(Context c, VideoLibrary.Video v, int widthPx, View.OnClickListener click, View.OnLongClickListener longClick) {
         int h = (int) (widthPx * 9f / 16f);
-        float rad = Ui.gStyle ? 20f : 14f;
+        float rad = 18f;
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
 
@@ -148,17 +365,26 @@ final class Widgets {
         VideoLibrary.ThumbView tv = new VideoLibrary.ThumbView(c, rad);
         tv.bind(v);
         thumbBox.addView(tv, new FrameLayout.LayoutParams(widthPx, h));
+        thumbBox.addView(glassFrameStroke(c, rad, Ui.dark ? 0x29FFFFFF : 0x1F000000), new FrameLayout.LayoutParams(widthPx, h));
+
+        String res = v.resolutionBadge();
+        if (!res.isEmpty()) {
+            TextView rb = frostedBadge(c, res, 0);
+            FrameLayout.LayoutParams rlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
+            rlp.setMargins(Ui.dp(7), Ui.dp(7), 0, 0);
+            thumbBox.addView(rb, rlp);
+        }
 
         if (v.durationMs > 0) {
-            TextView dur = pillBadge(c, Ui.time(v.durationMs), 0xB3000000, 0xFFFFFFFF);
+            TextView dur = frostedBadge(c, Ui.time(v.durationMs), 0);
             FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
-            dlp.setMargins(0, 0, Ui.dp(8), Ui.dp(8));
+            dlp.setMargins(0, 0, Ui.dp(7), Ui.dp(7));
             thumbBox.addView(dur, dlp);
         }
 
         long pos = VideoLibrary.getResume(v.key());
         if (v.durationMs > 0 && pos > 3000) {
-            float prog = Ui.clamp(pos / (float) v.durationMs, 0.02f, 1f);
+            float prog = Ui.clamp(pos / (float) v.durationMs, 0.03f, 1f);
             View bar = new View(c) {
                 final Paint bp = new Paint(Paint.ANTI_ALIAS_FLAG);
                 @Override protected void onDraw(Canvas cv) {
@@ -187,8 +413,95 @@ final class Widgets {
 
         box.setOnClickListener(click);
         if (longClick != null) box.setOnLongClickListener(longClick);
-        Ui.press(box, Ui.gStyle ? 0.98f : 0.96f);
+        Ui.press(box, 0.97f);
         return box;
+    }
+
+    /** Infuse-style visual Liquid Glass folder poster card. */
+    static View folderShowcaseCard(Context c, VideoLibrary.Folder f, int widthPx, int heightPx, View.OnClickListener click) {
+        float rad = 22f;
+        FrameLayout card = new FrameLayout(c);
+        VideoLibrary.ThumbView tv = new VideoLibrary.ThumbView(c, rad);
+        tv.placeholderIcon = Icons.FOLDER;
+        if (!f.videos.isEmpty()) tv.bind(f.videos.get(0));
+        card.addView(tv, new FrameLayout.LayoutParams(widthPx, heightPx));
+
+        View scrim = new View(c) {
+            final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            final RectF r = new RectF();
+            @Override protected void onDraw(Canvas cv) {
+                p.setShader(new LinearGradient(0, 0, 0, getHeight(),
+                        new int[]{0x260A0D16, 0x4D0A0D16, 0xD4080B12},
+                        new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+                r.set(0, 0, getWidth(), getHeight());
+                cv.drawRoundRect(r, Ui.dpf(rad), Ui.dpf(rad), p);
+            }
+        };
+        card.addView(scrim, new FrameLayout.LayoutParams(widthPx, heightPx));
+        card.addView(glassFrameStroke(c, rad, 0x38FFFFFF), new FrameLayout.LayoutParams(widthPx, heightPx));
+
+        FrameLayout top = new FrameLayout(c);
+        top.setPadding(Ui.dp(11), Ui.dp(11), Ui.dp(11), 0);
+        FrameLayout orb = new FrameLayout(c);
+        GradientDrawable orbBg = Ui.round(0x47FFFFFF, 100);
+        orbBg.setStroke(Math.max(1, Ui.dp(0.8f)), 0x55FFFFFF);
+        orb.setBackground(orbBg);
+        orb.addView(new Icons.IconView(c, Icons.FOLDER, 16, 0xFFFFFFFF), new FrameLayout.LayoutParams(Ui.dp(30), Ui.dp(30)));
+        top.addView(orb, new FrameLayout.LayoutParams(Ui.dp(30), Ui.dp(30), Gravity.TOP | Gravity.START));
+
+        TextView countPill = frostedBadge(c, String.valueOf(f.videos.size()), 0);
+        top.addView(countPill, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
+        card.addView(top, new FrameLayout.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+
+        LinearLayout bot = new LinearLayout(c);
+        bot.setOrientation(LinearLayout.VERTICAL);
+        bot.setPadding(Ui.dp(13), 0, Ui.dp(13), Ui.dp(11));
+        TextView name = Ui.text(c, f.name, 15, Ui.bold, 0xFFFFFFFF);
+        bot.addView(name);
+        TextView meta = Ui.text(c, c.getString(R.string.n_videos, f.videos.size()) + " · " + Ui.size(f.totalSize),
+                11.5f, Ui.medium, 0xCCFFFFFF);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mlp.topMargin = Ui.dp(2);
+        bot.addView(meta, mlp);
+        card.addView(bot, new FrameLayout.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+
+        card.setOnClickListener(click);
+        Ui.press(card, 0.96f);
+        return card;
+    }
+
+    /** Frosted Liquid Glass tile for the Library Collections Hub. */
+    static View collectionTile(Context c, int icon, int tint, String title, String subtitle, View.OnClickListener click) {
+        LinearLayout tile = new LinearLayout(c);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setPadding(Ui.dp(15), Ui.dp(14), Ui.dp(15), Ui.dp(14));
+        tile.setBackground(glassSurface(22f, tint));
+
+        LinearLayout top = new LinearLayout(c);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout orb = new FrameLayout(c);
+        orb.setBackground(Ui.round(Ui.alpha(tint, Ui.dark ? 0.28f : 0.14f), 14));
+        orb.addView(new Icons.IconView(c, icon, 20, tint), new FrameLayout.LayoutParams(Ui.dp(38), Ui.dp(38)));
+        top.addView(orb, new LinearLayout.LayoutParams(Ui.dp(38), Ui.dp(38)));
+        View sp = new View(c);
+        top.addView(sp, new LinearLayout.LayoutParams(0, 1, 1f));
+        top.addView(new Icons.IconView(c, Icons.CHEVRON, 15, Ui.text3()), new LinearLayout.LayoutParams(Ui.dp(16), Ui.dp(16)));
+        tile.addView(top, MW);
+
+        TextView tv = Ui.text(c, title, 15, Ui.bold, Ui.text());
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = Ui.dp(12);
+        tile.addView(tv, tlp);
+
+        TextView sv = Ui.text(c, subtitle, 12.5f, Ui.medium, Ui.text2());
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = Ui.dp(2);
+        tile.addView(sv, slp);
+
+        tile.setOnClickListener(click);
+        Ui.press(tile, 0.96f);
+        return tile;
     }
 
     /** List row for videos with 16:9 thumbnail, title, metadata, and more button. */

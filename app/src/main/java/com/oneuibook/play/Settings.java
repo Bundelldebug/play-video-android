@@ -52,7 +52,6 @@ final class Settings {
             app.row(Icons.PLAY, Ui.ACCENT, m.getString(R.string.set_playback), null, true, v -> m.push(new PlaybackPage(m)));
             app.row(Icons.PROSCALER, Ui.ACCENT, m.getString(R.string.psa_title), NpuVideo.summary(m), true, v -> m.push(new ProScalerAssistPage(m)));
             app.row(Icons.HEADPHONES, Ui.ACCENT, m.getString(R.string.bpa_title), NpuAudio.summary(m), true, v -> m.push(new BitPerfectAssistPage(m)));
-            app.row(Icons.YOUTUBE, 0xFFFF0033, m.getString(R.string.yt_title), m.getString(R.string.yt_source_settings), true, v -> YouTubeHub.showSourceSettingsSheet(m));
             app.row(Icons.SUBTITLE, Ui.ACCENT, m.getString(R.string.set_subtitles), null, true, v -> m.push(new SubtitleSettingsPage(m)));
             app.row(Icons.AI, Ui.ACCENT, m.getString(R.string.set_ai), engineLabel(m), true, v -> m.push(new AiSettingsPage(m)));
             app.row(Icons.STORAGE, Ui.ACCENT, m.getString(R.string.set_storage), null, true, v -> m.push(new StoragePage(m)));

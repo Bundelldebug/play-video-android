@@ -25,7 +25,7 @@ final class Icons {
             GLOBE = 49, REFRESH = 50, AB = 51, AUDIO = 52,
             WAVE = 53, DOWNLOAD = 54, DEVICE = 55, DAC = 56, EARBUDS = 57,
             BUDS = 58, BUDS2 = 59, BUDS4 = 60, BUDS_LIVE = 61, BUDS_ON = 62,
-            CHEVRON_UP = 63, YOUTUBE = 64, PROSCALER = 65,
+            CHEVRON_UP = 63, PROSCALER = 65,
             THUMB_UP = 66, THUMB_UP_FILL = 67, SUBSCRIPTIONS = 68, CHANNEL = 69,
             COMMENT = 70, SHARE = 71, FULLSCREEN = 72, FULLSCREEN_EXIT = 73,
             THUMB_DOWN = 74;
@@ -472,14 +472,6 @@ final class Icons {
                 stroke(1.6f);
                 R.set(4.15f, 7.25f, 10.65f, 16.75f); c.drawRoundRect(R, 3.25f, 3.85f, P);
                 R.set(13.35f, 7.25f, 19.85f, 16.75f); c.drawRoundRect(R, 3.25f, 3.85f, P);
-                break;
-            case YOUTUBE:
-                fill();
-                R.set(2.4f, 5.2f, 21.6f, 18.8f); c.drawRoundRect(R, 4.4f, 4.4f, P);
-                P.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
-                p.moveTo(10f, 8.8f); p.lineTo(15.8f, 12f); p.lineTo(10f, 15.2f); p.close();
-                c.drawPath(p, P);
-                P.setXfermode(null);
                 break;
             case PROSCALER:
                 stroke(1.9f);

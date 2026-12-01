@@ -185,12 +185,6 @@ final class Pages {
         Widgets.showFormSheet(m, m.getString(R.string.open_url), box, m.getString(R.string.play), () -> {
             String u = url.getText().toString().trim();
             if (!u.isEmpty()) {
-                String ytId = YouTubeHub.extractVideoId(u);
-                if (ytId != null) {
-                    String t = title.getText().toString().trim();
-                    YouTubeHub.openVideo(m, new YouTubeHub.YtVideo(ytId, t.isEmpty() ? "YouTube (" + ytId + ")" : t, "YouTube"));
-                    return;
-                }
                 VideoLibrary.Video v = VideoLibrary.addStream(u, title.getText().toString());
                 m.reloadAll();
                 m.playVideo(v, VideoLibrary.streams);
@@ -202,14 +196,21 @@ final class Pages {
         LinearLayout box = new LinearLayout(m);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
-        box.setPadding(Ui.dp(32), Ui.dp(56), Ui.dp(32), Ui.dp(40));
-        box.addView(new Icons.IconView(m, Icons.VIDEO, 54, Ui.text3()), new LinearLayout.LayoutParams(Ui.dp(64), Ui.dp(64)));
+        box.setPadding(Ui.dp(28), Ui.dp(34), Ui.dp(28), Ui.dp(32));
+        box.setBackground(Widgets.glassSurface(26f, Ui.ACCENT));
+
+        android.widget.FrameLayout iconOrb = new android.widget.FrameLayout(m);
+        iconOrb.setBackground(Ui.round(Ui.alpha(Ui.ACCENT, Ui.dark ? 0.25f : 0.12f), 100));
+        iconOrb.addView(new Icons.IconView(m, Icons.VIDEO, 34, Ui.ACCENT),
+                new android.widget.FrameLayout.LayoutParams(Ui.dp(68), Ui.dp(68)));
+        box.addView(iconOrb, new LinearLayout.LayoutParams(Ui.dp(68), Ui.dp(68)));
+
         TextView msg = Ui.text(m, m.getString(R.string.empty_videos), 15.5f, Ui.medium, Ui.text2());
         msg.setSingleLine(false);
         msg.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mlp.topMargin = Ui.dp(14);
-        mlp.bottomMargin = Ui.dp(20);
+        mlp.topMargin = Ui.dp(16);
+        mlp.bottomMargin = Ui.dp(22);
         box.addView(msg, mlp);
 
         LinearLayout btns = new LinearLayout(m);
@@ -224,11 +225,18 @@ final class Pages {
             btns.addView(Widgets.button(m, m.getString(R.string.open_url), false, v -> openStreamDialog(m)));
         }
         box.addView(btns);
-        return box;
+
+        LinearLayout wrap = new LinearLayout(m);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setPadding(Ui.dp(18), Ui.dp(24), Ui.dp(18), Ui.dp(24));
+        wrap.addView(box, Widgets.MW);
+        return wrap;
     }
 
-    // ------------------------------------------------------------------ Home
+    // ------------------------------------------------------------------ Home (Cinema Liquid Glass)
     static final class HomePage extends Page {
+        private int filterMode = 0; // 0=all, 1=4K/HD, 2=subtitled, 3=favorites
+
         HomePage(MainActivity m) {
             super(m, m.getString(R.string.tab_home), true);
             headerIcons = new int[]{Icons.PLUS, Icons.MORE};
@@ -241,8 +249,34 @@ final class Pages {
                 return;
             }
 
-            // Continue watching rail
             List<VideoLibrary.Video> cw = VideoLibrary.continueWatching();
+            VideoLibrary.Video hero = !cw.isEmpty() ? cw.get(0)
+                    : (!VideoLibrary.allVideos.isEmpty() ? VideoLibrary.allVideos.get(0)
+                    : (!VideoLibrary.streams.isEmpty() ? VideoLibrary.streams.get(0) : null));
+
+            if (hero != null) {
+                boolean isCont = !cw.isEmpty();
+                List<VideoLibrary.Video> queue = isCont ? cw : VideoLibrary.allVideos;
+                content.addView(Widgets.cinemaHeroCard(m, hero, isCont,
+                        v -> m.playVideo(hero, queue),
+                        v -> showVideoInfo(m, hero)));
+            }
+
+            // Liquid Glass quick-action strip
+            LinearLayout strip = Widgets.rail(content, 9);
+            strip.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(4));
+            strip.addView(Widgets.quickGlassChip(m, Icons.FOLDER, m.getString(R.string.open_file),
+                    Ui.ACCENT, false, v -> m.pickVideoFile()));
+            strip.addView(Widgets.quickGlassChip(m, Icons.LINK, m.getString(R.string.open_url),
+                    0xFF0FB59D, false, v -> openStreamDialog(m)));
+            strip.addView(Widgets.quickGlassChip(m, Icons.PROSCALER, m.getString(R.string.quick_proscaler),
+                    0xFF7B61FF, NpuVideo.enabled(m), v -> m.push(new Settings.ProScalerAssistPage(m))));
+            strip.addView(Widgets.quickGlassChip(m, Icons.HEADPHONES, m.getString(R.string.quick_bitperfect),
+                    0xFFF26D21, NpuAudio.enabled(m), v -> m.push(new Settings.BitPerfectAssistPage(m))));
+            strip.addView(Widgets.quickGlassChip(m, Icons.AI, m.getString(R.string.ai_subtitles),
+                    0xFFE84593, false, v -> m.openLibrarySection("ai_subs")));
+
+            // Continue Watching rail
             if (!cw.isEmpty()) {
                 content.addView(Widgets.section(m, m.getString(R.string.continue_watching)));
                 LinearLayout rail = Widgets.rail(content, 12);
@@ -251,41 +285,68 @@ final class Pages {
                 }
             }
 
-            // YouTube & NPU Assist quick launcher group
-            Widgets.Group quick = new Widgets.Group(m, null);
-            quick.row(Icons.YOUTUBE, 0xFFFF0033, m.getString(R.string.yt_title),
-                    m.getString(R.string.yt_sub), true, v -> m.openLibrarySection("youtube"));
-            quick.row(Icons.PROSCALER, Ui.ACCENT, m.getString(R.string.psa_title),
-                    NpuVideo.summary(m), true, v -> m.push(new Settings.ProScalerAssistPage(m)));
-            quick.row(Icons.HEADPHONES, Ui.ACCENT, m.getString(R.string.bpa_title),
-                    NpuAudio.summary(m), true, v -> m.push(new Settings.BitPerfectAssistPage(m)));
-            content.addView(quick, Widgets.MW);
-
-            // Recently added videos
+            // My Videos header + interactive Liquid Glass filter pills + Poster Grid
             if (!VideoLibrary.allVideos.isEmpty()) {
-                content.addView(Widgets.section(m, m.getString(R.string.recently_added)));
-                List<VideoLibrary.Video> recent = VideoLibrary.allVideos.subList(0, Math.min(8, VideoLibrary.allVideos.size()));
-                addVideoGrid(m, content, recent);
+                content.addView(Widgets.section(m, m.getString(R.string.section_my_videos)));
+                String[] filters = {
+                        m.getString(R.string.filter_all),
+                        m.getString(R.string.filter_hd),
+                        m.getString(R.string.filter_sub),
+                        m.getString(R.string.filter_fav)
+                };
+                content.addView(new Widgets.Chips(m, filters, filterMode, idx -> {
+                    filterMode = idx;
+                    rebuild();
+                }), Widgets.MW);
+
+                List<VideoLibrary.Video> filtered = new ArrayList<>();
+                for (VideoLibrary.Video v : VideoLibrary.sorted(VideoLibrary.allVideos)) {
+                    if (filterMode == 1 && Math.max(v.width, v.height) < 1280) continue;
+                    if (filterMode == 2 && !v.hasSubtitle) continue;
+                    if (filterMode == 3 && !VideoLibrary.isFavorite(v)) continue;
+                    filtered.add(v);
+                }
+                if (filtered.isEmpty()) {
+                    content.addView(Widgets.caption(m, "조건에 맞는 동영상이 없습니다."));
+                } else {
+                    int maxShow = Math.min(12, filtered.size());
+                    addVideoGrid(m, content, filtered.subList(0, maxShow));
+                    if (filtered.size() > maxShow) {
+                        LinearLayout moreWrap = new LinearLayout(m);
+                        moreWrap.setGravity(Gravity.CENTER_HORIZONTAL);
+                        moreWrap.setPadding(Ui.dp(18), Ui.dp(2), Ui.dp(18), Ui.dp(8));
+                        TextView viewAll = Ui.text(m, m.getString(R.string.view_all) + " (" + filtered.size() + ")",
+                                13.5f, Ui.semibold, Ui.text());
+                        viewAll.setPadding(Ui.dp(18), Ui.dp(10), Ui.dp(18), Ui.dp(10));
+                        viewAll.setBackground(Widgets.glassSurface(100, Ui.ACCENT));
+                        viewAll.setOnClickListener(v -> m.openLibrarySection("all"));
+                        Ui.press(viewAll, 0.95f);
+                        moreWrap.addView(viewAll);
+                        content.addView(moreWrap, Widgets.MW);
+                    }
+                }
             } else if (VideoLibrary.streams.isEmpty()) {
                 content.addView(emptyBox(m, false), Widgets.MW);
             }
 
-            // Folders quick group
+            // Visual Folders Shelf
             if (!VideoLibrary.folders.isEmpty()) {
                 content.addView(Widgets.section(m, m.getString(R.string.quick_folders)));
-                Widgets.Group g = new Widgets.Group(m, null);
-                int max = Math.min(5, VideoLibrary.folders.size());
+                LinearLayout fRail = Widgets.rail(content, 12);
+                int fw = Ui.dp(196), fh = Ui.dp(124);
+                int max = Math.min(8, VideoLibrary.folders.size());
                 for (int i = 0; i < max; i++) {
                     VideoLibrary.Folder f = VideoLibrary.folders.get(i);
-                    g.row(Icons.FOLDER, Ui.ACCENT, f.name, m.getString(R.string.n_videos, f.videos.size()),
-                            true, v -> m.push(new FolderDetailPage(m, f)));
+                    View card = Widgets.folderShowcaseCard(m, f, fw, fh, v -> m.push(new FolderDetailPage(m, f)));
+                    LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(fw, fh);
+                    flp.rightMargin = Ui.dp(12);
+                    fRail.addView(card, flp);
                 }
-                content.addView(g, Widgets.MW);
             }
         }
     }
 
-    // ------------------------------------------------------------------ Folders
+    // ------------------------------------------------------------------ Folders (Visual Glass Grid)
     static final class FoldersPage extends Page {
         FoldersPage(MainActivity m) {
             super(m, m.getString(R.string.tab_folders), true);
@@ -299,12 +360,63 @@ final class Pages {
                 content.addView(emptyBox(m, !VideoLibrary.hasPermission(m)), Widgets.MW);
                 return;
             }
-            Widgets.Group g = new Widgets.Group(m, null);
-            for (VideoLibrary.Folder f : VideoLibrary.folders) {
-                String val = m.getString(R.string.n_videos, f.videos.size()) + " · " + Ui.size(f.totalSize);
-                g.row(Icons.FOLDER, Ui.ACCENT, f.name, val, true, v -> m.push(new FolderDetailPage(m, f)));
+
+            long totalBytes = 0;
+            for (VideoLibrary.Folder f : VideoLibrary.folders) totalBytes += f.totalSize;
+
+            // Frosted Liquid Glass summary pill
+            LinearLayout sumWrap = new LinearLayout(m);
+            sumWrap.setOrientation(LinearLayout.VERTICAL);
+            sumWrap.setPadding(Ui.dp(16), Ui.dp(6), Ui.dp(16), Ui.dp(14));
+            LinearLayout sumCard = new LinearLayout(m);
+            sumCard.setOrientation(LinearLayout.HORIZONTAL);
+            sumCard.setGravity(Gravity.CENTER_VERTICAL);
+            sumCard.setPadding(Ui.dp(16), Ui.dp(14), Ui.dp(16), Ui.dp(14));
+            sumCard.setBackground(Widgets.glassSurface(22f, Ui.ACCENT));
+            android.widget.FrameLayout fOrb = new android.widget.FrameLayout(m);
+            fOrb.setBackground(Ui.round(Ui.alpha(Ui.ACCENT, Ui.dark ? 0.28f : 0.14f), 14));
+            fOrb.addView(new Icons.IconView(m, Icons.FOLDER, 20, Ui.ACCENT),
+                    new android.widget.FrameLayout.LayoutParams(Ui.dp(38), Ui.dp(38)));
+            sumCard.addView(fOrb, new LinearLayout.LayoutParams(Ui.dp(38), Ui.dp(38)));
+            LinearLayout sumMeta = new LinearLayout(m);
+            sumMeta.setOrientation(LinearLayout.VERTICAL);
+            sumMeta.setPadding(Ui.dp(14), 0, 0, 0);
+            sumMeta.addView(Ui.text(m, VideoLibrary.folders.size() + "개 폴더 · " + VideoLibrary.allVideos.size() + "개 동영상",
+                    15, Ui.bold, Ui.text()));
+            sumMeta.addView(Ui.text(m, "총 용량 " + Ui.size(totalBytes), 12.5f, Ui.medium, Ui.text2()));
+            sumCard.addView(sumMeta, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            sumWrap.addView(sumCard, Widgets.MW);
+            content.addView(sumWrap, Widgets.MW);
+
+            int cols = gridColumns(m);
+            int gap = Ui.dp(12);
+            int pad = Ui.dp(16);
+            int avail = Widgets.contentW(m) - pad * 2 - gap * (cols - 1);
+            int cardW = Math.max(Ui.dp(130), avail / cols);
+            int cardH = Math.max(Ui.dp(116), Math.round(cardW * 0.66f));
+
+            for (int i = 0; i < VideoLibrary.folders.size(); i += cols) {
+                LinearLayout row = new LinearLayout(m);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setPadding(pad, 0, pad, Ui.dp(12));
+                for (int c = 0; c < cols; c++) {
+                    int idx = i + c;
+                    if (idx < VideoLibrary.folders.size()) {
+                        VideoLibrary.Folder f = VideoLibrary.folders.get(idx);
+                        View card = Widgets.folderShowcaseCard(m, f, cardW, cardH,
+                                v -> m.push(new FolderDetailPage(m, f)));
+                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cardW, cardH);
+                        if (c < cols - 1) lp.rightMargin = gap;
+                        row.addView(card, lp);
+                    } else {
+                        View sp = new View(m);
+                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cardW, 1);
+                        if (c < cols - 1) lp.rightMargin = gap;
+                        row.addView(sp, lp);
+                    }
+                }
+                content.addView(row, Widgets.MW);
             }
-            content.addView(g, Widgets.MW);
         }
     }
 
@@ -326,7 +438,7 @@ final class Pages {
         }
     }
 
-    // ------------------------------------------------------------------ Library
+    // ------------------------------------------------------------------ Library (Liquid Glass Collections Hub)
     static final class LibraryPage extends Page {
         LibraryPage(MainActivity m) {
             super(m, m.getString(R.string.tab_library), true);
@@ -336,22 +448,102 @@ final class Pages {
 
         @Override void build() {
             MainActivity m = main;
-            Widgets.Group g = new Widgets.Group(m, null);
-            g.row(Icons.VIDEO, Ui.ACCENT, m.getString(R.string.all_videos),
-                    String.valueOf(VideoLibrary.allVideos.size()), true, v -> m.openLibrarySection("all"));
-            g.row(Icons.CLOCK, Ui.ACCENT, m.getString(R.string.recent_history),
-                    String.valueOf(VideoLibrary.historyVideos().size()), true, v -> m.openLibrarySection("recent"));
-            g.row(Icons.HEART, Ui.ACCENT, m.getString(R.string.favorites),
-                    String.valueOf(VideoLibrary.favoriteVideos().size()), true, v -> m.openLibrarySection("favorites"));
-            g.row(Icons.PLAYLIST, Ui.ACCENT, m.getString(R.string.playlists),
-                    String.valueOf(VideoLibrary.playlists.size()), true, v -> m.openLibrarySection("playlists"));
-            g.row(Icons.YOUTUBE, 0xFFFF0033, m.getString(R.string.yt_title),
-                    m.getString(R.string.yt_sub), true, v -> m.openLibrarySection("youtube"));
-            g.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.network_streams),
-                    String.valueOf(VideoLibrary.streams.size()), true, v -> m.openLibrarySection("streams"));
-            g.row(Icons.AI, Ui.ACCENT, m.getString(R.string.ai_subtitles),
-                    String.valueOf(AiSubtitle.listGenerated(m).size()), true, v -> m.openLibrarySection("ai_subs"));
-            content.addView(g, Widgets.MW);
+
+            // 3-metric Liquid Glass stats row
+            int pad = Ui.dp(16);
+            int gap = Ui.dp(10);
+            LinearLayout statsRow = new LinearLayout(m);
+            statsRow.setOrientation(LinearLayout.HORIZONTAL);
+            statsRow.setPadding(pad, Ui.dp(6), pad, Ui.dp(12));
+            String[] sLabels = {m.getString(R.string.all_videos), m.getString(R.string.favorites), m.getString(R.string.ai_subtitles)};
+            String[] sVals = {
+                    String.valueOf(VideoLibrary.allVideos.size()),
+                    String.valueOf(VideoLibrary.favoriteVideos().size()),
+                    String.valueOf(AiSubtitle.listGenerated(m).size())
+            };
+            String[] sSecs = {"all", "favorites", "ai_subs"};
+            int[] sTints = {Ui.ACCENT, 0xFFE84593, 0xFF7B61FF};
+            for (int i = 0; i < 3; i++) {
+                final String sec = sSecs[i];
+                LinearLayout pill = new LinearLayout(m);
+                pill.setOrientation(LinearLayout.VERTICAL);
+                pill.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(14), Ui.dp(12));
+                pill.setBackground(Widgets.glassSurface(20f, sTints[i]));
+                pill.addView(Ui.text(m, sVals[i], 21, Ui.bold, Ui.text()));
+                TextView sl = Ui.text(m, sLabels[i], 11.5f, Ui.semibold, Ui.text2());
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                slp.topMargin = Ui.dp(2);
+                pill.addView(sl, slp);
+                pill.setOnClickListener(v -> m.openLibrarySection(sec));
+                Ui.press(pill, 0.96f);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (i < 2) lp.rightMargin = gap;
+                statsRow.addView(pill, lp);
+            }
+            content.addView(statsRow, Widgets.MW);
+
+            content.addView(Widgets.section(m, m.getString(R.string.section_collections)));
+
+            // Responsive 2/3-column Liquid Glass collections grid
+            int cols = (Widgets.contentW(m) / Ui.density) >= 620 ? 3 : 2;
+            int[] icons = {Icons.VIDEO, Icons.CLOCK, Icons.HEART, Icons.PLAYLIST, Icons.LINK, Icons.AI};
+            int[] tints = {Ui.ACCENT, 0xFF0FB59D, 0xFFE84593, 0xFFF26D21, 0xFF28B457, 0xFF7B61FF};
+            String[] titles = {
+                    m.getString(R.string.all_videos),
+                    m.getString(R.string.recent_history),
+                    m.getString(R.string.favorites),
+                    m.getString(R.string.playlists),
+                    m.getString(R.string.network_streams),
+                    m.getString(R.string.ai_subtitles)
+            };
+            String[] subs = {
+                    m.getString(R.string.n_videos, VideoLibrary.allVideos.size()),
+                    m.getString(R.string.n_items, VideoLibrary.historyVideos().size()),
+                    m.getString(R.string.n_items, VideoLibrary.favoriteVideos().size()),
+                    m.getString(R.string.n_items, VideoLibrary.playlists.size()),
+                    m.getString(R.string.n_items, VideoLibrary.streams.size()),
+                    m.getString(R.string.n_items, AiSubtitle.listGenerated(m).size())
+            };
+            String[] secs = {"all", "recent", "favorites", "playlists", "streams", "ai_subs"};
+
+            for (int i = 0; i < secs.length; i += cols) {
+                LinearLayout row = new LinearLayout(m);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setPadding(pad, 0, pad, Ui.dp(10));
+                for (int c = 0; c < cols; c++) {
+                    int idx = i + c;
+                    if (idx < secs.length) {
+                        final String sec = secs[idx];
+                        View tile = Widgets.collectionTile(m, icons[idx], tints[idx], titles[idx], subs[idx],
+                                v -> m.openLibrarySection(sec));
+                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                        if (c < cols - 1) lp.rightMargin = gap;
+                        row.addView(tile, lp);
+                    } else {
+                        View sp = new View(m);
+                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 1, 1f);
+                        if (c < cols - 1) lp.rightMargin = gap;
+                        row.addView(sp, lp);
+                    }
+                }
+                content.addView(row, Widgets.MW);
+            }
+
+            if (!VideoLibrary.playlists.isEmpty()) {
+                Widgets.Group plG = new Widgets.Group(m, m.getString(R.string.playlists));
+                for (VideoLibrary.Playlist pl : VideoLibrary.playlists) {
+                    plG.row(Icons.PLAYLIST, 0xFFF26D21, pl.name, m.getString(R.string.n_videos, pl.videoKeys.size()), true, v -> {
+                        List<VideoLibrary.Video> items = new ArrayList<>();
+                        for (String k : pl.videoKeys) {
+                            VideoLibrary.Video vv = VideoLibrary.findByKey(k);
+                            if (vv != null) items.add(vv);
+                        }
+                        if (!items.isEmpty()) m.playVideo(items.get(0), items);
+                        else Toast.makeText(m, "재생목록이 비어 있습니다", Toast.LENGTH_SHORT).show();
+                    });
+                }
+                content.addView(plG, Widgets.MW);
+            }
         }
     }
 

@@ -123,66 +123,39 @@ public class PlayUiTest {
         ActivityController<MainActivity> ctrl = Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity act = ctrl.get();
         assertEquals("플레이", act.getString(R.string.app_name));
-        assertEquals("9.5.15", MainActivity.VERSION);
-        assertTrue(YouTubeHub.YtModePill.isVerticalFor(1236, 2745));
-        assertFalse(YouTubeHub.YtModePill.isVerticalFor(2160, 2280));
+        assertEquals("9.5 A1A1", MainActivity.VERSION);
         assertEquals(0, act.sideInset());
-        String sapisid = YouTubeHub.buildSapisidHash("SAPISID=test_token_123; __Secure-1PAPISID=p1_tok; __Secure-3PAPISID=p3_tok", "https://www.youtube.com");
-        assertNotNull(sapisid);
-        assertTrue(sapisid.contains("SAPISIDHASH "));
-        assertTrue(sapisid.contains("SAPISID1PHASH "));
-        assertTrue(sapisid.contains("SAPISID3PHASH "));
 
-        // Verify modern YouTube lockupViewModel, subscriptions, playlists, channel tabs, and comment replies parsing
-        org.json.JSONObject lockupResp = new org.json.JSONObject("{\"lockupViewModel\":{\"contentId\":\"dQw4w9WgXcQ\",\"contentType\":\"LOCKUP_CONTENT_TYPE_VIDEO\",\"metadata\":{\"lockupMetadataViewModel\":{\"title\":{\"content\":\"Rick Astley Official\"},\"metadata\":{\"contentMetadataViewModel\":{\"metadataRows\":[{\"metadataParts\":[{\"text\":{\"content\":\"Rick Astley\"}}]},{\"metadataParts\":[{\"text\":{\"content\":\"조회수 15억회\"}},{\"text\":{\"content\":\"14년 전\"}}]}]}}}}}}");
-        java.util.List<YouTubeHub.YtVideo> parsedLockup = new java.util.ArrayList<>();
-        YouTubeHub.collectRenderers(lockupResp, parsedLockup, new java.util.HashSet<>(), 10);
-        assertEquals(1, parsedLockup.size());
-        assertEquals("Rick Astley Official", parsedLockup.get(0).title);
-        assertEquals("Rick Astley", parsedLockup.get(0).author);
+        // Verify next-gen version comparison ("9.5.15" < "9.5 A1A1" < "9.5 A1A2" < "9.5 A1B1" < "9.5 A2A1" < "9.5 B1A1")
+        assertTrue(Updater.newer("9.5 A1A1", "9.5.15"));
+        assertTrue(Updater.newer("v9.5-A1A2", "9.5 A1A1"));
+        assertTrue(Updater.newer("9.5 A1B1", "9.5 A1A9"));
+        assertTrue(Updater.newer("9.5 A2A1", "9.5 A1Z9"));
+        assertTrue(Updater.newer("9.5 B1A1", "9.5 A9Z9"));
+        assertFalse(Updater.newer("9.5.15", "9.5 A1A1"));
+        assertEquals("9.5 A1A2", Updater.nextVersion("9.5 A1A1"));
 
-        org.json.JSONObject cmResp = new org.json.JSONObject("{"
-                + "\"onResponseReceivedEndpoints\":[{\"reloadContinuationItemsCommand\":{\"continuationItems\":["
-                + "{\"commentsHeaderRenderer\":{\"countText\":{\"simpleText\":\"1.2천\"},\"sortMenu\":{\"sortFilterSubMenuRenderer\":{\"subMenuItems\":[{\"serviceEndpoint\":{\"continuationCommand\":{\"token\":\"TOK_TOP\"}}},{\"serviceEndpoint\":{\"continuationCommand\":{\"token\":\"TOK_NEW\"}}}]}}}},"
-                + "{\"commentThreadRenderer\":{\"commentViewModel\":{\"commentViewModel\":{\"commentId\":\"c1\",\"pinnedText\":\"고정됨\"}},\"replies\":{\"commentRepliesRenderer\":{\"contents\":[{\"continuationItemRenderer\":{\"continuationEndpoint\":{\"continuationCommand\":{\"token\":\"TOK_REPLIES_1\"}}}}]}}}},"
-                + "{\"continuationItemRenderer\":{\"continuationEndpoint\":{\"continuationCommand\":{\"token\":\"TOK_NEXT_PAGE\"}}}}"
-                + "]}}],"
-                + "\"frameworkUpdates\":{\"entityBatchUpdate\":{\"mutations\":[{\"payload\":{\"commentEntityPayload\":{\"properties\":{\"commentId\":\"c1\",\"content\":{\"content\":\"정말 좋은 영상!\"},\"publishedTime\":\"2시간 전\"},\"author\":{\"displayName\":\"@creator\",\"isCreator\":true,\"avatarThumbnailUrl\":\"https://example.com/av.jpg\"},\"toolbar\":{\"likeCountNotliked\":\"42\",\"replyCount\":\"3\",\"heartActiveTooltip\":\"크리에이터가 하트를 표시함\"}}}}]}}}");
-        java.util.List<YouTubeHub.YtComment> parsedCms = new java.util.ArrayList<>();
-        String[] nextTok = {""};
-        String[] sortToks = {"", ""};
-        YouTubeHub.WatchDetails wd = new YouTubeHub.WatchDetails();
-        YouTubeHub.parseCommentsResponse(cmResp, parsedCms, nextTok, sortToks, wd);
-        assertEquals(1, parsedCms.size());
-        assertEquals("@creator", parsedCms.get(0).author);
-        assertTrue(parsedCms.get(0).isOwner);
-        assertTrue(parsedCms.get(0).isPinned);
-        assertTrue(parsedCms.get(0).isHearted);
-        assertEquals("TOK_REPLIES_1", parsedCms.get(0).replyToken);
-        assertEquals("TOK_NEXT_PAGE", nextTok[0]);
-        assertEquals("TOK_TOP", sortToks[0]);
-        assertEquals("TOK_NEW", sortToks[1]);
-
-        org.json.JSONObject chResp = new org.json.JSONObject("{"
-                + "\"metadata\":{\"channelMetadataRenderer\":{\"title\":\"MKBHD\",\"description\":\"Quality Tech Videos\",\"vanityChannelUrl\":\"https://www.youtube.com/@mkbhd\"}},"
-                + "\"header\":{\"pageHeaderRenderer\":{\"content\":{\"pageHeaderViewModel\":{\"banner\":{\"imageBannerViewModel\":{\"image\":{\"sources\":[{\"url\":\"https://example.com/banner.jpg\"}]}}},\"metadata\":{\"contentMetadataViewModel\":{\"metadataRows\":[{\"metadataParts\":[{\"text\":{\"content\":\"@mkbhd\"}}]},{\"metadataParts\":[{\"text\":{\"content\":\"구독자 2000만명\"}},{\"text\":{\"content\":\"동영상 1.7천개\"}}]}]}}}}}}}");
-        YouTubeHub.ChannelInfo chInfo = new YouTubeHub.ChannelInfo();
-        chInfo.channelId = "UCBJycsmduvYEL83R_U4JriQ";
-        chInfo.activeTab = "videos";
-        YouTubeHub.parseChannelResponse(chResp, chInfo, new java.util.HashSet<>());
-        assertEquals("MKBHD", chInfo.name);
-        assertEquals("@mkbhd", chInfo.handle);
-        assertEquals("구독자 2000만명", chInfo.subscribers);
-        assertEquals("동영상 1.7천개", chInfo.videoCount);
-        assertEquals("https://example.com/banner.jpg", chInfo.bannerUrl);
         assertEquals("Interstellar 2014", OnlineSubtitle.cleanQuery("[Sub] Interstellar.2014.2160p.4K.UHD.BluRay.x265.mkv"));
         assertEquals(25, NpuAudio.SUPPORTED_CHIPS.length);
         assertNotNull(NpuAudio.displaySoc(act));
         assertEquals(12, NpuAudio.computeBandGains(act).length);
         assertEquals(12, NpuVideo.computeResponseCurve(act).length);
-        assertEquals("dQw4w9WgXcQ", YouTubeHub.extractVideoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ"));
-        assertEquals("dQw4w9WgXcQ", YouTubeHub.extractVideoId("https://youtu.be/dQw4w9WgXcQ?t=42"));
         saveShot(act.root, 1236, 2745, "phone-home-light.png");
+
+        // Switch to Folders tab (tab 1) and Library tab (tab 2) for redesigned visual screenshots
+        act.dock.select(1, false);
+        act.onTab(1, false);
+        act.snapCurrentTab();
+        saveShot(act.root, 1236, 2745, "phone-folders.png");
+
+        act.dock.select(2, false);
+        act.onTab(2, false);
+        act.snapCurrentTab();
+        saveShot(act.root, 1236, 2745, "phone-library.png");
+
+        act.dock.select(0, false);
+        act.onTab(0, false);
+        act.snapCurrentTab();
 
         // Open Bit-Perfect Assist & ProScaler Assist pages and capture screenshots
         NpuAudio.testSupportedOverride = true;
@@ -195,10 +168,6 @@ public class PlayUiTest {
         Settings.ProScalerAssistPage psaPage = new Settings.ProScalerAssistPage(act);
         psaPage.show();
         saveShot(psaPage, 1236, 2745, "phone-proscaler-assist.png");
-
-        YouTubeHub.YouTubePage ytPage = new YouTubeHub.YouTubePage(act);
-        ytPage.show();
-        saveShot(ytPage, 1236, 2745, "phone-youtube-hub.png");
         NpuAudio.testSupportedOverride = null;
 
         // Collapsed dock with mini video player tucked between tab circle and search circle
@@ -220,10 +189,11 @@ public class PlayUiTest {
         // Switch to Settings tab
         act.dock.select(3, false);
         act.onTab(3, false);
+        act.snapCurrentTab();
         saveShot(act.root, 1236, 2745, "phone-settings.png");
 
         // Open full-screen video player overlay (A style = floating glass capsules) in bar-phone portrait
-        VideoPlayer.primarySub = Subtitle.parse("demo.srt", "", "1\n00:00:00,000 --> 00:10:00,000\n플레이 9.5.2 글래스 시네마 자막\n");
+        VideoPlayer.primarySub = Subtitle.parse("demo.srt", "", "1\n00:00:00,000 --> 00:10:00,000\n플레이 9.5 A1A1 글래스 시네마 자막\n");
         act.playerOverlay.open(false);
         saveShot(act.root, 1236, 2745, "phone-player.png");
     }
@@ -248,7 +218,6 @@ public class PlayUiTest {
         ActivityController<MainActivity> ctrl = Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity act = ctrl.get();
         assertTrue(Dock.railFor(2160, 2280));
-        assertFalse(YouTubeHub.YtModePill.isVerticalFor(2160, 2280));
         saveShot(act.root, 2160, 2280, "foldable-dark-gstyle.png");
 
         // Regression test: unfolding -> folding to cover screen MUST clear right-side safe-area inset immediately!
@@ -301,12 +270,42 @@ public class PlayUiTest {
         assertTrue(OnlineSubtitle.isSafeSubtitleUrl("https://dl.subdl.com/subtitle/123.zip"));
         assertFalse(OnlineSubtitle.isSafeSubtitleUrl("http://dl.subdl.com/subtitle/123.zip"));
         assertFalse(OnlineSubtitle.isSafeSubtitleUrl("file:///data/data/com.oneuibook.play/shared_prefs/play_video.xml"));
+    }
 
-        // 5. YouTube WebView trusted origin allowlist
-        assertTrue(YouTubeHub.isTrustedGoogleOrYouTubeUrl("https://accounts.google.com/ServiceLogin"));
-        assertTrue(YouTubeHub.isTrustedGoogleOrYouTubeUrl("https://m.youtube.com/watch?v=dQw4w9WgXcQ"));
-        assertFalse(YouTubeHub.isTrustedGoogleOrYouTubeUrl("http://m.youtube.com/watch?v=dQw4w9WgXcQ"));
-        assertFalse(YouTubeHub.isTrustedGoogleOrYouTubeUrl("file:///android_asset/index.html"));
-        assertFalse(YouTubeHub.isTrustedGoogleOrYouTubeUrl("https://evil.example.com/phish"));
+    @Test @Config(qualifiers = "ko-rKR-w412dp-h915dp-xxhdpi")
+    public void darkHomeAndAppleClearWidget() throws Exception {
+        Context base = RuntimeEnvironment.getApplication();
+        MainActivity.prefs(base).edit().putString("theme", "dark").putString("ui_style", "prism").apply();
+        ActivityController<MainActivity> ctrl = Robolectric.buildActivity(MainActivity.class).setup();
+        saveShot(ctrl.get().root, 1236, 2745, "phone-home-dark.png");
+
+        for (boolean night : new boolean[]{false, true}) {
+            android.content.res.Configuration cfg =
+                    new android.content.res.Configuration(base.getResources().getConfiguration());
+            cfg.uiMode = (cfg.uiMode & ~android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                    | (night ? android.content.res.Configuration.UI_MODE_NIGHT_YES
+                             : android.content.res.Configuration.UI_MODE_NIGHT_NO);
+            Context themed = base.createConfigurationContext(cfg);
+
+            android.widget.FrameLayout wall = new android.widget.FrameLayout(themed);
+            wall.setBackground(new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    night ? new int[]{0xFF3E1838, 0xFFB83258, 0xFF1D4E89}
+                          : new int[]{0xFF3A49D8, 0xFF2B60E0, 0xFF0E298C}));
+            int pad = Math.round(22 * themed.getResources().getDisplayMetrics().density);
+            wall.setPadding(pad, pad, pad, pad);
+
+            android.widget.RemoteViews rv = PlayWidget.build(themed);
+            assertNotNull(rv);
+            View applied = rv.apply(themed, wall);
+            assertNotNull(applied);
+            assertNotNull(applied.findViewById(R.id.pw_root));
+            assertNotNull(applied.findViewById(R.id.pw_play_btn));
+            assertNotNull(applied.findViewById(R.id.pw_row1));
+            wall.addView(applied, new android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+            saveShot(wall, 1080, 960, night ? "widget-play-dark.png" : "widget-play-light.png");
+        }
     }
 }
