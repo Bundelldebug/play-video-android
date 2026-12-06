@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -13,12 +15,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Clear Liquid Glass home-screen widget for Play Video Player.
+ * Style-aware multi-size home-screen widgets (4x3 Full, 4x1 Mini, 2x2 Compact) for Play Video Player.
  */
-public final class PlayWidget extends AppWidgetProvider {
+public class PlayWidget extends AppWidgetProvider {
+
+    public static final class Mini extends PlayWidget {
+        @Override int mode() { return 1; }
+    }
+
+    public static final class Compact extends PlayWidget {
+        @Override int mode() { return 2; }
+    }
+
+    int mode() { return 0; }
 
     @Override public void onUpdate(Context context, AppWidgetManager mgr, int[] appWidgetIds) {
-        RemoteViews rv = build(context);
+        RemoteViews rv = build(context, mode());
         for (int id : appWidgetIds) {
             mgr.updateAppWidget(id, rv);
         }
@@ -29,19 +41,30 @@ public final class PlayWidget extends AppWidgetProvider {
         try {
             AppWidgetManager mgr = AppWidgetManager.getInstance(context);
             if (mgr == null) return;
-            int[] ids = mgr.getAppWidgetIds(new ComponentName(context, PlayWidget.class));
-            if (ids != null && ids.length > 0) {
-                mgr.updateAppWidget(ids, build(context));
-            }
+            updateProvider(context, mgr, PlayWidget.class, 0);
+            updateProvider(context, mgr, Mini.class, 1);
+            updateProvider(context, mgr, Compact.class, 2);
         } catch (Throwable ignored) {}
     }
 
-    static RemoteViews build(Context c) {
+    private static void updateProvider(Context c, AppWidgetManager mgr, Class<?> cls, int mode) {
+        int[] ids = mgr.getAppWidgetIds(new ComponentName(c, cls));
+        if (ids != null && ids.length > 0) {
+            mgr.updateAppWidget(ids, build(c, mode));
+        }
+    }
+
+    static RemoteViews build(Context c) { return build(c, 0); }
+
+    static RemoteViews build(Context c, int mode) {
         if (VideoLibrary.allVideos.isEmpty() && VideoLibrary.history.isEmpty() && VideoLibrary.streams.isEmpty()) {
             try { VideoLibrary.init(c); } catch (Throwable ignored) {}
         }
 
-        RemoteViews rv = new RemoteViews(c.getPackageName(), R.layout.widget_play);
+        int layout = mode == 1 ? R.layout.widget_play_mini
+                : (mode == 2 ? R.layout.widget_play_compact : R.layout.widget_play);
+        RemoteViews rv = new RemoteViews(c.getPackageName(), layout);
+        applyStyle(c, rv, mode);
 
         List<VideoLibrary.Video> cw = VideoLibrary.continueWatching();
         VideoLibrary.Video featured = VideoPlayer.current;
@@ -86,30 +109,36 @@ public final class PlayWidget extends AppWidgetProvider {
             long dur = featured.durationMs > 0 ? featured.durationMs : VideoPlayer.durationMs;
             int prog = dur > 0 ? Math.min(1000, Math.max(0, (int) Math.round((pos * 1000.0) / dur))) : 0;
             if (prog == 0 && !cw.isEmpty()) prog = 120;
-            rv.setTextViewText(R.id.pw_time_cur, Ui.time(pos));
-            rv.setTextViewText(R.id.pw_time_dur, dur > 0 ? Ui.time(dur) : "--:--");
-            rv.setProgressBar(R.id.pw_progress, 1000, prog, false);
             rv.setImageViewResource(R.id.pw_play_btn,
                     VideoPlayer.playing && VideoPlayer.current != null && VideoPlayer.current.key().equals(featured.key())
                             ? R.drawable.ic_stat_pause : R.drawable.ic_stat_play);
 
-            PendingIntent playFeaturedPi = openPlayIntent(c, 101, featured.key());
+            PendingIntent playFeaturedPi = openPlayIntent(c, 101 + mode * 20, featured.key());
             rv.setOnClickPendingIntent(R.id.pw_card, playFeaturedPi);
             rv.setOnClickPendingIntent(R.id.pw_play_btn, playFeaturedPi);
+            if (mode == 0) {
+                rv.setTextViewText(R.id.pw_time_cur, Ui.time(pos));
+                rv.setTextViewText(R.id.pw_time_dur, dur > 0 ? Ui.time(dur) : "--:--");
+                rv.setProgressBar(R.id.pw_progress, 1000, prog, false);
+            }
         } else {
             rv.setTextViewText(R.id.pw_title, c.getString(R.string.app_name));
             rv.setTextViewText(R.id.pw_meta, c.getString(R.string.widget_empty));
-            rv.setTextViewText(R.id.pw_time_cur, "0:00");
-            rv.setTextViewText(R.id.pw_time_dur, "0:00");
-            rv.setProgressBar(R.id.pw_progress, 1000, 0, false);
             rv.setImageViewResource(R.id.pw_play_btn, R.drawable.ic_stat_play);
-            PendingIntent openAppPi = openAppIntent(c, 101);
+            PendingIntent openAppPi = openAppIntent(c, 101 + mode * 20);
             rv.setOnClickPendingIntent(R.id.pw_card, openAppPi);
             rv.setOnClickPendingIntent(R.id.pw_play_btn, openAppPi);
+            if (mode == 0) {
+                rv.setTextViewText(R.id.pw_time_cur, "0:00");
+                rv.setTextViewText(R.id.pw_time_dur, "0:00");
+                rv.setProgressBar(R.id.pw_progress, 1000, 0, false);
+            }
         }
 
-        // Quick action PendingIntents
-        rv.setOnClickPendingIntent(R.id.pw_root, openAppIntent(c, 100));
+        rv.setOnClickPendingIntent(R.id.pw_root, openAppIntent(c, 100 + mode * 20));
+        if (mode != 0) return rv;
+
+        // Quick action PendingIntents (Full 4x3)
         rv.setOnClickPendingIntent(R.id.pw_search, openExtraIntent(c, 102, "open_search"));
         rv.setOnClickPendingIntent(R.id.pw_open_file, openExtraIntent(c, 103, "open_file"));
         rv.setOnClickPendingIntent(R.id.pw_all, openAppIntent(c, 104));
@@ -162,6 +191,31 @@ public final class PlayWidget extends AppWidgetProvider {
                 .putExtra(extraKey, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         return PendingIntent.getActivity(c, req, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static void applyStyle(Context c, RemoteViews rv, int mode) {
+        SharedPreferences p = MainActivity.prefs(c);
+        String style = p.getString("ui_style", "prism");
+        boolean isE = "google".equals(style);
+        boolean isG = "oneui".equals(style);
+        String theme = p.getString("theme", "system");
+        boolean dark;
+        if ("dark".equals(theme)) dark = true;
+        else if ("light".equals(theme)) dark = false;
+        else if (isE) dark = true;
+        else dark = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+
+        int bgRes = isE ? (dark ? R.drawable.widget_bg_android_dark : R.drawable.widget_bg_android_light)
+                : (isG ? (dark ? R.drawable.widget_bg_oneui_dark : R.drawable.widget_bg_oneui_light)
+                : R.drawable.widget_glass_bg);
+        rv.setInt(R.id.pw_root, "setBackgroundResource", bgRes);
+
+        if (isE || isG) {
+            int fg = dark ? 0xFFE3E7EE : 0xFF1A1C1E;
+            int fg2 = dark ? 0xFFA2ABB8 : 0xFF5F6368;
+            rv.setTextColor(R.id.pw_title, fg);
+            rv.setTextColor(R.id.pw_meta, fg2);
+        }
     }
 
     private static PendingIntent openPlayIntent(Context c, int req, String key) {

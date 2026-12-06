@@ -54,6 +54,7 @@ final class Ui {
     static float glassT = 0.5f;
     static boolean unfoldTablet;
     static boolean gStyle;
+    static boolean eStyle;
 
     static String accentKey(SharedPreferences p) { return p.getString("accent_color", "blue"); }
 
@@ -77,16 +78,25 @@ final class Ui {
         fontScale = Math.min(1.3f, c.getResources().getConfiguration().fontScale);
         screenW = c.getResources().getDisplayMetrics().widthPixels;
         screenH = c.getResources().getDisplayMetrics().heightPixels;
+        String stylePref = p.getString("ui_style", "prism");
+        eStyle = "google".equals(stylePref);
+        gStyle = "oneui".equals(stylePref) || eStyle;
         String theme = p.getString("theme", "system");
         if ("dark".equals(theme)) dark = true;
         else if ("light".equals(theme)) dark = false;
+        else if (eStyle) dark = true;
         else dark = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         glass = p.getBoolean("glass", true);
         glassT = clamp(p.getFloat("glass_t", 0.5f), 0f, 1f);
         unfoldTablet = "tablet".equals(p.getString("unfold_ui", "fold"));
-        gStyle = "oneui".equals(p.getString("ui_style", "prism"));
-        ACCENT = resolveAccent(c, accentKey(p));
+        ACCENT = eStyle ? (dark ? 0xFFA8C7FA : 0xFF1A73E8) : resolveAccent(c, accentKey(p));
         Typeface base = Typeface.SANS_SERIF;
+        if (eStyle) {
+            try {
+                Typeface g = Typeface.create("google-sans-flex", Typeface.NORMAL);
+                if (g != null && !g.equals(Typeface.DEFAULT)) base = g;
+            } catch (Throwable ignored) {}
+        }
         regular = Typeface.create(base, 400, false);
         medium = Typeface.create(base, 500, false);
         semibold = Typeface.create(base, 600, false);
@@ -111,13 +121,13 @@ final class Ui {
     }
 
     // ---- Palette ----
-    static int bg() { return dark ? (gStyle ? 0xFF010102 : 0xFF000000) : (gStyle ? 0xFFF6F6F8 : 0xFFFFFFFF); }
-    static int groupedBg() { return dark ? (gStyle ? 0xFF010102 : 0xFF000000) : (gStyle ? 0xFFF1F1F3 : 0xFFF2F2F7); }
-    static int card() { return dark ? (gStyle ? 0xFF17171A : 0xFF1C1C1E) : (gStyle ? 0xFFFCFCFF : 0xFFFFFFFF); }
-    static int text() { return dark ? (gStyle ? 0xFFFCFCFF : 0xFFFFFFFF) : (gStyle ? 0xFF010102 : 0xFF000000); }
-    static int text2() { return dark ? (gStyle ? 0xFF99999E : 0x99EBEBF5) : (gStyle ? 0xFF848487 : 0x993C3C43); }
+    static int bg() { return eStyle ? (dark ? 0xFF111318 : 0xFFF8F9FA) : (dark ? (gStyle ? 0xFF010102 : 0xFF000000) : (gStyle ? 0xFFF6F6F8 : 0xFFFFFFFF)); }
+    static int groupedBg() { return eStyle ? (dark ? 0xFF111318 : 0xFFF8F9FA) : (dark ? (gStyle ? 0xFF010102 : 0xFF000000) : (gStyle ? 0xFFF1F1F3 : 0xFFF2F2F7)); }
+    static int card() { return eStyle ? (dark ? 0xFF1D2026 : 0xFFFFFFFF) : (dark ? (gStyle ? 0xFF17171A : 0xFF1C1C1E) : (gStyle ? 0xFFFCFCFF : 0xFFFFFFFF)); }
+    static int text() { return eStyle ? (dark ? 0xFFE3E7EE : 0xFF1A1C1E) : (dark ? (gStyle ? 0xFFFCFCFF : 0xFFFFFFFF) : (gStyle ? 0xFF010102 : 0xFF000000)); }
+    static int text2() { return eStyle ? (dark ? 0xFFA2ABB8 : 0xFF5F6368) : (dark ? (gStyle ? 0xFF99999E : 0x99EBEBF5) : (gStyle ? 0xFF848487 : 0x993C3C43)); }
     static int text3() { return dark ? 0x66EBEBF5 : 0x4D3C3C43; }
-    static int chip() { return dark ? (gStyle ? 0xFF252528 : 0xFF1C1C1E) : (gStyle ? 0xFFEAEAEF : 0xFFF2F1F6); }
+    static int chip() { return eStyle ? (dark ? 0xFF282C34 : 0xFFE8EAED) : (dark ? (gStyle ? 0xFF252528 : 0xFF1C1C1E) : (gStyle ? 0xFFEAEAEF : 0xFFF2F1F6)); }
     static int separator() { return dark ? (gStyle ? 0x24FFFFFF : 0x33FFFFFF) : (gStyle ? 0x14000000 : 0x1F000000); }
     static int placeholder() { return dark ? 0xFF222226 : 0xFFE9E9EE; }
     static int glassTint() { return dark ? 0x5C1C1C1E : 0x5CFAFAFC; }

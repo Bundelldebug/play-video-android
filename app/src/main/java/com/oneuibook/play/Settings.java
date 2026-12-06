@@ -138,21 +138,24 @@ final class Settings {
             for (String[] o : themes) {
                 tg.option(o[1], o[0].equals(theme), v -> {
                     p.edit().putString("theme", o[0]).apply();
+                    PlayWidget.updateAll(m);
                     m.recreate();
                 });
             }
             content.addView(tg, Widgets.MW);
 
-            // Interface style A / G option group
+            // Interface style A / G / Android option group
             String style = p.getString("ui_style", "prism");
             Widgets.Group sg = new Widgets.Group(m, m.getString(R.string.style_title));
             String[][] styles = {
                     {"prism", m.getString(R.string.style_a)},
-                    {"oneui", m.getString(R.string.style_g)}
+                    {"oneui", m.getString(R.string.style_g)},
+                    {"google", "안드로이드 스타일"}
             };
             for (String[] o : styles) {
                 sg.option(o[1], o[0].equals(style), v -> {
                     p.edit().putString("ui_style", o[0]).apply();
+                    PlayWidget.updateAll(m);
                     m.recreate();
                 });
             }

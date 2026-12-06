@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.oneuibook.play"
-    android:versionCode="17"
-    android:versionName="9.5 A1A1">
+    android:versionCode="18"
+    android:versionName="9.5 A1A2">
 
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35" />
 
@@ -60,13 +60,37 @@
         <receiver
             android:name=".PlayWidget"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="플레이 · 이어서 보기 (4×3)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/play_widget" />
+        </receiver>
+
+        <receiver
+            android:name=".PlayWidget$Mini"
+            android:exported="true"
+            android:label="플레이 · 미니 플레이어 (4×1)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/play_widget_mini" />
+        </receiver>
+
+        <receiver
+            android:name=".PlayWidget$Compact"
+            android:exported="true"
+            android:label="플레이 · 컴팩트 카드 (2×2)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/play_widget_compact" />
         </receiver>
     </application>
 </manifest>
