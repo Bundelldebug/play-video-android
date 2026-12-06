@@ -514,7 +514,12 @@ final class Dock extends FrameLayout {
                 float lh = Ui.lerp(pill.height() - Ui.dpf(10), pill.height() + Ui.dpf(4), l) * squashY;
                 lens.set(lensX.value + recoil - lw / 2f, pill.centerY() - lh / 2f, lensX.value + recoil + lw / 2f, pill.centerY() + lh / 2f);
             }
-            if (Ui.gStyle) {
+            if (Ui.eStyle) {
+                fill.setShader(M3Expressive.shader(selected, lens.left, lens.top, lens.right, lens.bottom));
+                fill.setColor(0xFFFFFFFF);
+                c.drawRoundRect(lens, lens.height() / 2f, lens.height() / 2f, fill);
+                fill.setShader(null);
+            } else if (Ui.gStyle) {
                 fill.setColor(Ui.alpha(Ui.ACCENT, Ui.dark ? 0.24f : 0.14f));
                 c.drawRoundRect(lens, lens.height() / 2f, lens.height() / 2f, fill);
             } else if (l > 0.02f && c.isHardwareAccelerated()) {
@@ -554,7 +559,8 @@ final class Dock extends FrameLayout {
         for (int i = 0; i < slots; i++) {
             boolean isSearchSlot = i == 4;
             boolean on = forceActive || (!isSearchSlot && i == selected);
-            int col = Ui.alpha(on ? Ui.ACCENT : fg2, alpha);
+            int activeCol = Ui.eStyle ? M3Expressive.ink(selected) : Ui.ACCENT;
+            int col = Ui.alpha(on ? activeCol : fg2, alpha);
             int ic = isSearchSlot ? Icons.SEARCH : TAB_ICONS[i];
             String lb = isSearchSlot ? getContext().getString(R.string.search) : labels[i];
             if (rail) {
