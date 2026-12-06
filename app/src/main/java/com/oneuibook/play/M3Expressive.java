@@ -67,23 +67,33 @@ final class M3Expressive {
                 : new LinearGradient(0, t, 0, Math.max(t + 1, b), colors(h), stops(0.50f), Shader.TileMode.CLAMP);
     }
 
-    static int surfaceHigh() { return Ui.dark ? 0xFF282C34 : 0xFFE8EAED; }
-    static int surfaceContainer() { return Ui.dark ? 0xFF1D2026 : 0xFFFFFFFF; }
+    static int surfaceHigh() { return Ui.dark ? 0xFF15234D : 0xFFE8F0FE; }
+    static int surfaceContainer() { return Ui.dark ? 0xFF13151B : 0xFFFFFFFF; }
 
-    /** Lower-edge inner glow: nothing at the top, a bright hairline and soft bloom at the bottom. */
+    /** Lower-edge inner glow + rising Google AI Design electric-blue bottom aura (matches google ai design.mp4 00:11-00:20 & 00:35-00:41). */
     static void rimLight(Canvas c, RectF box, float radius, int h, float alpha) {
         if (alpha <= 0.01f || box.isEmpty()) return;
         c.save();
         rimClip.reset();
         rimClip.addRoundRect(box, radius, radius, Path.Direction.CW);
         c.clipPath(rimClip);
+        // 1) Soft rising bottom aura wash inside the lower third of the card/bar
+        float auraH = Math.min(box.height() * 0.52f, Ui.dpf(72));
+        LinearGradient wash = new LinearGradient(0, box.bottom - auraH, 0, box.bottom,
+                new int[]{base(h) & 0x00FFFFFF, Ui.alpha(base(h), (Ui.dark ? 0.34f : 0.22f) * alpha), Ui.alpha(tail(h), (Ui.dark ? 0.46f : 0.30f) * alpha)},
+                new float[]{0f, 0.58f, 1f}, Shader.TileMode.CLAMP);
+        rim.setStyle(Paint.Style.FILL);
+        rim.setShader(wash);
+        rim.setAlpha(255);
+        c.drawRect(box.left, box.bottom - auraH, box.right, box.bottom, rim);
+        // 2) Bright luminous lower-edge hairline rim
         float from = box.bottom - Math.min(box.height() * 0.78f, Ui.dpf(84));
         LinearGradient g = new LinearGradient(0, from, 0, box.bottom,
                 new int[]{base(h) & 0x00FFFFFF, base(h), tail(h)}, stops(0.62f), Shader.TileMode.CLAMP);
         rim.setShader(g);
         rim.setStyle(Paint.Style.STROKE);
-        float[] widths = {11f, 6f, 2.2f};
-        float[] strength = {0.13f, 0.26f, 0.90f};
+        float[] widths = {12f, 6f, 2.2f};
+        float[] strength = {0.16f, 0.32f, 0.96f};
         for (int i = 0; i < widths.length; i++) {
             rim.setStrokeWidth(Ui.dpf(widths[i]));
             rim.setAlpha(Math.round(255 * Ui.clamp(strength[i] * alpha, 0f, 1f)));
@@ -95,17 +105,17 @@ final class M3Expressive {
         c.restore();
     }
 
-    /** Opaque Material 3 Expressive elevated surface with subtle lower-edge Google blue glow. */
+    /** Opaque Material 3 Expressive elevated surface with Google AI Design rising bottom aura glow. */
     static void drawSurface(Canvas c, RectF box, float rad, float alpha) {
         if (alpha <= 0.005f || box.isEmpty()) return;
         float rr = Math.min(rad, Math.min(box.width(), box.height()) / 2f);
         p.setShader(null);
         p.setStyle(Paint.Style.FILL);
-        p.setColor(Ui.alpha(surfaceHigh(), alpha));
-        p.setShadowLayer(Ui.dpf(12), 0, Ui.dpf(4), Ui.alpha(0xFF000000, alpha * (Ui.dark ? 0.52f : 0.16f)));
+        p.setColor(Ui.alpha(Ui.dark ? 0xFF141824 : 0xFFFFFFFF, alpha));
+        p.setShadowLayer(Ui.dpf(14), 0, Ui.dpf(4), Ui.alpha(Ui.dark ? 0xFF0A2468 : 0xFF3186FF, alpha * (Ui.dark ? 0.55f : 0.22f)));
         c.drawRoundRect(box, rr, rr, p);
         p.clearShadowLayer();
-        rimLight(c, box, rr, BLUE, alpha * (Ui.dark ? 0.72f : 0.48f));
+        rimLight(c, box, rr, BLUE, alpha * (Ui.dark ? 0.92f : 0.65f));
     }
 
     /** Shape-morphing gradient pill with tap color-flow sweep and bottom rim glow. */
@@ -307,14 +317,15 @@ final class M3Expressive {
                 paint.setColor(held ? Ui.mix(surfaceContainer(), base(BLUE), 0.16f) : surfaceContainer());
                 c.drawPath(seg, paint);
                 if (i == last) {
-                    float rx = box.width() * 0.72f, ry = Math.min(Ui.dpf(82), box.height());
+                    float rx = box.width() * 0.85f, ry = Math.min(Ui.dpf(96), box.height() * 1.15f);
                     m.setScale(Math.max(1f, rx), Math.max(1f, ry));
-                    m.postTranslate(box.centerX(), box.bottom + ry * 0.14f);
+                    m.postTranslate(box.centerX(), box.bottom + ry * 0.08f);
                     light.setLocalMatrix(m);
                     paint.setColor(0xFFFFFFFF);
                     paint.setShader(light);
                     c.drawPath(seg, paint);
                     paint.setShader(null);
+                    rimLight(c, box, outer, BLUE, Ui.dark ? 0.88f : 0.58f);
                 }
             }
         }
